@@ -1,0 +1,20 @@
+{
+  "version": "nusa-alpha.1",
+  "world_code": "NUSA_ALPHA",
+  "name": "NUSA Alpha",
+  "seed": 20261031,
+  "assumptions": "Cohort working-age/employment, non-Sumberjati cohort splits, public services/trust/welfare and water/forest units are explicit P0 balancing assumptions. No production, consumption, prices or political outcomes are simulated in P0.",
+  "regions": [
+    {"code":"NUSANTARA","name":"Nusantara","type":"country"},
+    {"code":"SAMUDRA","name":"Samudra","type":"province","parent":"NUSANTARA"},
+    {"code":"ARUNIKA","name":"Arunika","type":"regency","parent":"SAMUDRA"},
+    {"code":"CENDANA","name":"Cendana","type":"district","parent":"ARUNIKA"},
+    {"code":"MANDALA","name":"Mandala","type":"district","parent":"ARUNIKA"},
+    {"code":"SUMBERJATI","name":"Sumberjati","type":"village","parent":"CENDANA","specialty":"agriculture","population":2500,"soil":90,"water":70,"infrastructure":45,"land":1000,"industry":100,"cohorts":[900,450,350,800]},
+    {"code":"TIRTAASRI","name":"Tirtaasri","type":"village","parent":"CENDANA","specialty":"plantation","population":1800,"soil":75,"water":95,"infrastructure":40,"land":750,"industry":100,"cohorts":[750,250,200,600]},
+    {"code":"MEKARJAYA","name":"Mekarjaya","type":"village","parent":"MANDALA","specialty":"industry","population":2100,"soil":55,"water":65,"infrastructure":70,"land":250,"industry":650,"cohorts":[200,400,900,600]},
+    {"code":"PUSPASARI","name":"Puspasari","type":"urban_village","parent":"MANDALA","specialty":"trade","population":3700,"soil":35,"water":60,"infrastructure":85,"land":100,"industry":250,"cohorts":[150,1700,650,1200]}
+  ],
+  "defaults": {"public_services":55,"trust":58,"welfare":50,"weather":80,"water_capacity":1000,"water_regeneration":25,"forest_initial":400,"forest_capacity":1000,"forest_regeneration":20},
+  "commodities": ["GRAIN","VEGETABLE","LUMBER","FOOD","TOOLS"]
+}

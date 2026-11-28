@@ -1,0 +1,29 @@
+{
+  "name": "project-nusa",
+  "private": true,
+  "version": "0.6.1",
+  "workspaces": [
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "node scripts/launch.mjs",
+    "preview": "node scripts/launch.mjs --production",
+    "dev:web": "npm run dev --workspace @nusa/web",
+    "build": "npm run build --workspace @nusa/web",
+    "typecheck": "npm run typecheck --workspace @nusa/web",
+    "test:api": "node scripts/go.mjs test ./...",
+    "test:auth": "node --test scripts/auth-actions.test.mjs scripts/realtime-client.test.mjs",
+    "test:proxy": "node --test scripts/backend-proxy.test.mjs",
+    "test:world:integration": "node scripts/test-world.mjs",
+    "db:start": "node scripts/postgres.mjs start",
+    "db:stop": "node scripts/postgres.mjs stop",
+    "build:world": "node scripts/go.mjs build -o ../../.tools/nusa-foundation.exe ./cmd/foundation",
+    "build:api": "node scripts/go.mjs build -o ../../.tools/nusa-api.exe ./cmd/api",
+    "build:worker": "node scripts/go.mjs build -o ../../.tools/nusa-worker.exe ./cmd/worker",
+    "db:migrate": "node scripts/go.mjs run ./cmd/migrate",
+    "db:backup": "node scripts/backup.mjs",
+    "check:source": "node scripts/check-source.mjs",
+    "staging:check": "node scripts/check-staging.mjs",
+    "staging:package": "node scripts/package-staging.mjs"
+  }
+}

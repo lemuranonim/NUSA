@@ -1,0 +1,3432 @@
+Game Design Document v0.6 — Master Game Architecture & Implementation Blueprint
+
+Technical Architecture
+
+Specification Baseline · 31 Oktober 2026
+
+Cakupan: System Architecture · Domain Model · Master ERD · Database Integration · API Standards · Event-Driven Architecture · Authentication · Simulation Workers · Deployment · Development Roadmap
+
+1. Executive Architecture Summary
+
+Project NUSA telah memiliki lima dokumen desain yang membahas gameplay, simulasi dunia, ekonomi, pemerintahan, dan masyarakat.
+
+Pada v0.6, kita tidak lagi menambah mekanisme gameplay besar. Fokusnya adalah menyatukan kelima sistem menjadi arsitektur yang konsisten, aman, bisa diuji, dan dapat dikembangkan menjadi MMORPG yang benar-benar berjalan.
+
+Project NUSA — Master Architecture
+
+Presentation Layer
+
+Next.js Web/PWA · i18n · Dashboard · Game UI
+
+Flutter Mobile — fase berikutnya
+
+HTTPS · JSON API · JWT
+
+Go — Server-Authoritative Game Backend
+
+Character & Identity
+
+World & Simulation
+
+Economy & Market
+
+Governance
+
+Social & Community
+
+Actions & Events
+
+Transactions · Outbox · Scheduled Jobs
+
+PostgreSQL
+
+Persistent State, Ledger, Inventory, Audit
+
+Go Workers
+
+World Tick, Jobs, Events, Settlement
+
+Supabase Platform Services
+
+Authentication · Realtime Broadcast · Storage
+
+Satu backend modular dan satu database transaksional. Tidak membutuhkan microservices untuk MVP.
+Keputusan arsitektur utama
+
+Area
+
+	
+
+Keputusan v0.6
+
+
+
+
+Arsitektur
+
+	
+
+Modular Monolith + Durable Background Workers
+
+
+
+
+Backend
+
+	
+
+Go dengan pemisahan domain dan application services
+
+
+
+
+Database
+
+	
+
+PostgreSQL melalui Supabase
+
+
+
+
+Frontend
+
+	
+
+Next.js App Router, responsive Web/PWA
+
+
+
+
+Autentikasi
+
+	
+
+Supabase Auth
+
+
+
+
+Game authority
+
+	
+
+Backend Go
+
+
+
+
+Komunikasi real-time
+
+	
+
+Supabase Realtime Broadcast
+
+
+
+
+State
+
+	
+
+PostgreSQL sebagai sumber kebenaran
+
+
+
+
+Simulasi
+
+	
+
+Deterministic rules-driven engine
+
+
+
+
+Tindakan ekonomi
+
+	
+
+ACID transactions dan double-entry ledger
+
+
+
+
+Integrasi domain
+
+	
+
+Direct application calls + transactional outbox
+
+
+
+
+Multibahasa
+
+	
+
+id-ID dan en-US sejak MVP
+
+
+
+
+Dunia
+
+	
+
+Satu persistent shared world
+
+
+
+
+Deployment awal
+
+	
+
+Vercel + Cloud Run + Supabase
+
+
+
+
+Mobile
+
+	
+
+Flutter setelah MVP web stabil
+
+Mengapa bukan microservices?
+
+Pada skala awal 50–100 pemain penguji, microservices akan menambah kompleksitas yang belum diperlukan: komunikasi jaringan antarlayanan, distributed transactions, manajemen service discovery, serta observability lintas proses.
+
+Dalam Project NUSA, satu transaksi bisa melibatkan beberapa domain sekaligus.
+
+Misalnya menyumbang uang ke koperasi membutuhkan Social, Economy, dan Audit. Jika semuanya berada dalam satu modular monolith dan database, transaksi dapat dilakukan secara atomik.
+
+Modular monolith bukan berarti kode dicampur menjadi satu. Setiap domain tetap mempunyai batas, interface, service, dan aturan akses data sendiri.
+
+2. Architecture Decision Records (ADR)
+
+Beberapa keputusan dari v0.1–v0.5 perlu dikonsolidasikan secara resmi.
+
+ADR
+
+	
+
+Keputusan
+
+	
+
+Status
+
+
+
+
+ADR-001
+
+	
+
+Satu akun memiliki satu karakter aktif per world pada MVP
+
+	
+
+Adopted
+
+
+
+
+ADR-002
+
+	
+
+Semua pelaku ekonomi menggunakan identitas actor bersama
+
+	
+
+Revised
+
+
+
+
+ADR-003
+
+	
+
+Domisili hanya mempunyai satu sumber kebenaran
+
+	
+
+Adopted
+
+
+
+
+ADR-004
+
+	
+
+Ekonomi dan game state hanya dimutasi backend Go
+
+	
+
+Adopted
+
+
+
+
+ADR-005
+
+	
+
+Transaksi lintas domain berlangsung dalam satu database transaction
+
+	
+
+Adopted
+
+
+
+
+ADR-006
+
+	
+
+World tick dijalankan oleh Go worker
+
+	
+
+Adopted
+
+
+
+
+ADR-007
+
+	
+
+Event dipublikasikan sesudah state commit melalui outbox
+
+	
+
+Adopted
+
+
+
+
+ADR-008
+
+	
+
+Seluruh data domain memiliki world_id atau referensi world yang dapat diverifikasi
+
+	
+
+Adopted
+
+
+
+
+ADR-009
+
+	
+
+Tidak ada real-money withdrawal
+
+	
+
+Adopted
+
+
+
+
+ADR-010
+
+	
+
+Governance, Economy, dan Social berbagi satu sistem otorisasi berbasis cakupan
+
+	
+
+Adopted
+
+Adopted berarti keputusan desain yang dipilih dalam blueprint ini, bukan fitur yang sudah diimplementasikan.
+
+Revisi penting dari GDD sebelumnya
+
+1. economy.actors dipindahkan menjadi core.actors. Actor bukan sekadar entitas ekonomi. Perusahaan, organisasi, pemerintahan, dan karakter sama-sama memerlukan identitas lintas domain.
+
+2. Domisili berada pada social.residencies. Character menyimpan identitas dasar; Social mengelola histori tempat tinggal. Governance mengambil snapshot domisili untuk pemilihan.
+
+3. world.regions tetap menjadi sumber wilayah tunggal. Economy, Governance, dan Social mengacu pada ID wilayah yang sama. Tidak ada tabel salinan desa terpisah.
+
+4. Ledger dan inventory movement menjadi catatan otoritatif perubahan aset. Tabel balance adalah projection/materialisasi yang diperbarui secara atomik.
+
+5. Event bukan pengganti transaksi database. Jika satu perintah memerlukan perubahan uang dan status proyek bersamaan, keduanya commit dalam transaksi yang sama. Event digunakan untuk notifikasi dan efek lanjutan yang aman diproses ulang.
+
+Dengan konsolidasi ini, desain v0.6 menjadi referensi yang menggantikan bagian skema v0.1–v0.5 yang masih bertentangan.
+
+3. Master Domain Model — identitas pemain, karakter, dan actor
+
+Ini fondasi paling krusial sebelum membuat database migration.
+
+Kita harus membedakan tiga identitas.
+
+Auth User
+
+Supabase Auth · Identitas login global
+
+Game Character
+
+Karakter pemain · Level · Skill · Riwayat kehidupan
+
+Core Actor
+
+Identitas untuk transaksi, izin tindakan, kepemilikan, dan audit
+
+Money Account
+
+Inventory
+
+Organization Role
+
+Government Office
+
+A. auth.users — akun login
+
+Dikelola Supabase Auth.
+
+Satu user bisa mempunyai satu karakter di World Alpha, dan kelak satu karakter lain dalam world pengujian atau world terpisah.
+
+B. game.characters — karakter permainan
+
+Berisi identitas virtual, nama tampilan, level, experience, energi, status karakter, serta hubungan dengan user dan world.
+
+Karakter bukan dompet dan bukan akun pemerintah.
+
+C. core.actors — pelaku yang dapat memiliki hak atau aset
+
+Jenis actor final:
+
+Actor type
+
+	
+
+Contoh
+
+
+
+
+player
+
+	
+
+Karakter Arga
+
+
+
+
+company
+
+	
+
+Perusahaan pengolahan makanan
+
+
+
+
+organization
+
+	
+
+Koperasi Tani Sumberjati
+
+
+
+
+npc_household
+
+	
+
+Cohort rumah tangga pertanian
+
+
+
+
+npc_business
+
+	
+
+Pabrik makanan NPC
+
+
+
+
+government
+
+	
+
+Pemerintah Desa Sumberjati
+
+
+
+
+system
+
+	
+
+Cadangan mata uang dan akun sistem
+
+Satu actor dapat memiliki akun keuangan, inventaris, histori transaksi, serta hubungan kepemilikan sesuai jenisnya.
+
+Namun actor tidak otomatis memberikan permission. Aksi harus diverifikasi terhadap status, kepemilikan, mandat organisasi, atau jabatan aktif.
+
+D. Model ownership
+
+Contoh:
+
+Plain text
+Auth User A
+    └── Character Arga
+         └── Actor PLAYER-001
+              ├── Personal Wallet
+              ├── Personal Inventory
+              ├── Membership: Koperasi Tani
+              └── Ownership: Company ABC
+
+Company ABC
+    └── Actor COMPANY-001
+         ├── Business Wallet
+         ├── Business Inventory
+         └── Employment Contracts
+
+Koperasi Tani
+    └── Actor ORGANIZATION-001
+         ├── Organization Treasury
+         └── Cooperative Inventory
+
+Government Sumberjati
+    └── Actor GOVERNMENT-001
+         └── Public Treasury
+
+Pemilik perusahaan tidak boleh mengakses dana koperasi atau kas pemerintah hanya karena ia juga menjabat sebagai ketua organisasi atau kepala desa.
+
+Kewenangan perusahaan, organisasi, dan pemerintah dievaluasi berdasarkan mandat masing-masing.
+
+4. World, Character, dan Social — aturan kepemilikan data
+
+Setiap domain mempunyai satu source of truth agar tidak muncul dua nilai yang berbeda untuk informasi yang sama.
+
+Data
+
+	
+
+Pemilik utama
+
+	
+
+Domain pembaca
+
+
+
+
+Akun login
+
+	
+
+Supabase Auth
+
+	
+
+Character, API Gateway
+
+
+
+
+Identitas karakter
+
+	
+
+Character
+
+	
+
+Semua domain
+
+
+
+
+Identitas actor
+
+	
+
+Core
+
+	
+
+Semua domain
+
+
+
+
+Hirarki wilayah
+
+	
+
+World
+
+	
+
+Economy, Governance, Social
+
+
+
+
+Domisili aktif
+
+	
+
+Social Residency
+
+	
+
+Character, Governance
+
+
+
+
+Skill dan energi
+
+	
+
+Character
+
+	
+
+Economy, Social
+
+
+
+
+Saldo uang
+
+	
+
+Economy Ledger
+
+	
+
+Character, Business, Governance
+
+
+
+
+Stok barang
+
+	
+
+Economy Inventory
+
+	
+
+Production, Social, Governance
+
+
+
+
+Jabatan aktif
+
+	
+
+Governance
+
+	
+
+Character, Social
+
+
+
+
+Keanggotaan organisasi
+
+	
+
+Social
+
+	
+
+Economy, Governance
+
+
+
+
+Reputasi sosial
+
+	
+
+Social Reputation
+
+	
+
+Character, Governance
+
+
+
+
+Indikator kesejahteraan
+
+	
+
+World Simulation
+
+	
+
+Economy, Governance, Social
+
+Aturan yang tidak boleh dilanggar
+
+Satu karakter, satu world. Setiap karakter hanya berada dalam satu world pada satu waktu. Perpindahan antarworld bukan bagian dari MVP.
+
+Satu karakter, satu domisili aktif. Perpindahan tempat tinggal menghasilkan riwayat baru, bukan menimpa domisili lama.
+
+Satu government actor per lembaga administratif yang aktif. Government actor melekat pada pemerintah wilayah, bukan pada orang yang sedang menjabat.
+
+Satu actor perusahaan per perusahaan. Pergantian pemilik atau direktur tidak mengubah identitas rekening maupun kontrak perusahaan.
+
+Satu sistem ekonomi per world. Seluruh actor berada dalam cakupan world_id. Tidak boleh ada transfer uang atau inventory lintas world pada MVP.
+
+Identitas actor bersifat permanen. Jika karakter berhenti bermain atau organisasi dibubarkan, catatan historis tetap dapat diacu oleh transaksi dan audit sebelumnya.
+
+5. Master ERD — relasi lintas domain
+
+Diagram berikut adalah ERD konseptual final untuk relasi inti. Tabel pendukung seperti audit, notification, metadata dan histori tidak seluruhnya ditampilkan.
+
+WORLDS
+REGIONS
+ACTORS
+AUTH_USERS
+CHARACTERS
+RESIDENCIES
+POPULATION_COHORTS
+MONEY_ACCOUNTS
+LEDGER_ENTRIES
+LEDGER_JOURNALS
+INVENTORY_BALANCES
+MARKET_ORDERS
+TRADES
+BUSINESSES
+ORGANIZATIONS
+MEMBERSHIPS
+OFFICES
+OFFICE_TERMS
+ELECTIONS
+BALLOTS
+PUBLIC_PROJECTS
+BUDGET_COMMITMENTS
+SIMULATION_TICKS
+OUTBOX_EVENTS
+contains
+contains
+owns
+represents
+hosts
+has
+simulates
+owns
+receives
+contains
+owns
+places
+matches
+represents
+represents
+has
+participates
+defines
+has
+occupies
+holds
+receives
+hosts
+requires
+advances
+publishes
+Catatan arsitektur ERD
+
+Relasi AUTH_USERS → CHARACTERS memungkinkan dukungan multiworld nanti, walaupun MVP membatasi satu karakter per user di setiap world.
+
+Relasi ACTORS → CHARACTERS bersifat opsional dari sisi actor karena perusahaan, koperasi, dan pemerintah juga mempunyai actor, tetapi bukan karakter pemain.
+
+Untuk TRADES, implementasi final memerlukan dua foreign key berbeda: buy_order_id dan sell_order_id.
+
+BALLOTS ditempatkan pada schema privat dengan kontrol akses tambahan. Diagram ini tidak bermaksud mengizinkan layanan atau pemain membaca pilihan suara individual.
+
+Final PostgreSQL schema organization
+
+Schema
+
+	
+
+Tabel utama
+
+
+
+
+core
+
+	
+
+actors, actor_relations, command_requests, outbox_events
+
+
+
+
+game
+
+	
+
+characters, character_stats, character_skills
+
+
+
+
+world
+
+	
+
+worlds, regions, region_states, population_cohorts, simulation_ticks, world_events
+
+
+
+
+economy
+
+	
+
+money_accounts, ledger_journals, ledger_entries, inventories, market_orders, trades, businesses, production_jobs, shipments
+
+
+
+
+governance
+
+	
+
+offices, office_terms, elections, proposals, budgets, public_projects, policies
+
+
+
+
+governance_private
+
+	
+
+eligible_voters, ballots, sensitive election records
+
+
+
+
+social
+
+	
+
+residencies, neighborhoods, organizations, memberships, relationships, reputation_events, community_events
+
+
+
+
+communication
+
+	
+
+spaces, messages, space_memberships, content_reports
+
+
+
+
+localization
+
+	
+
+content_keys, content_translations
+
+
+
+
+ops
+
+	
+
+scheduled_jobs, worker_leases, audit_events, simulation_snapshots
+
+Pemisahan schema ini untuk keteraturan dan pengendalian akses. Semuanya tetap menggunakan satu PostgreSQL database.
+
+6. Canonical Database Contracts
+
+Berikut beberapa migration inti yang sebaiknya digunakan sebagai baseline baru, menggantikan bagian desain lama yang belum disatukan.
+
+A. Core Actor Schema
+SQL
+
+CREATE SCHEMA IF NOT EXISTS core;
+CREATE SCHEMA IF NOT EXISTS game;
+
+CREATE TYPE core.actor_kind AS ENUM (
+    'player',
+    'company',
+    'organization',
+    'npc_household',
+    'npc_business',
+    'government',
+    'system'
+);
+
+CREATE TABLE core.actors (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    world_id UUID NOT NULL
+        REFERENCES world.worlds(id),
+    kind core.actor_kind NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active'
+        CHECK (status IN (
+            'active', 'suspended', 'closed'
+        )),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (world_id, id)
+);
+
+CREATE TABLE game.characters (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    world_id UUID NOT NULL,
+    auth_user_id UUID NOT NULL
+        REFERENCES auth.users(id),
+    actor_id UUID NOT NULL UNIQUE,
+    display_name TEXT NOT NULL,
+    level INTEGER NOT NULL DEFAULT 1
+        CHECK (level >= 1),
+    experience BIGINT NOT NULL DEFAULT 0
+        CHECK (experience >= 0),
+    status TEXT NOT NULL DEFAULT 'active'
+        CHECK (status IN (
+            'active', 'suspended', 'retired'
+        )),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    UNIQUE (world_id, auth_user_id),
+    UNIQUE (world_id, display_name),
+
+    FOREIGN KEY (world_id, actor_id)
+        REFERENCES core.actors(world_id, id)
+);
+
+Migration desain: dijalankan setelah schema World dibuat. Constraint tambahan atau trigger perlu memastikan actor yang direferensikan karakter memiliki kind player.
+
+Untuk setiap perusahaan, koperasi, dan government actor, tabel domain masing-masing menggunakan actor_id yang unik.
+
+Sistem tidak mengizinkan satu actor berubah jenis begitu sudah memiliki histori transaksi.
+
+B. Referential Integrity antar-world
+
+Foreign key ke UUID saja belum cukup bila dua tabel sama-sama menyimpan world_id.
+
+Misalnya, sebuah perusahaan di World A tidak boleh memiliki home region di World B.
+
+Karena itu, pada entitas kritis gunakan foreign key komposit:
+
+SQL
+FOREIGN KEY (world_id, region_id)
+REFERENCES world.regions(world_id, id)
+
+Untuk actor:
+
+SQL
+FOREIGN KEY (world_id, actor_id)
+REFERENCES core.actors(world_id, id)
+
+Pola ini perlu diterapkan pada kontrak, kepemilikan, pekerjaan, pemerintahan, dan transaksi yang secara eksplisit memiliki world_id.
+
+Jenis actor yang sesuai diperiksa oleh domain service dan, untuk invariant kritis, melalui constraint/trigger database.
+
+C. Active Residency
+
+Sumber kebenaran domisili tetap social.residencies.
+
+SQL
+CREATE UNIQUE INDEX one_active_residency_per_actor
+ON social.residencies(actor_id)
+WHERE ended_at IS NULL;
+
+Namun satu index ini belum cukup.
+
+Saat pindah domisili, Residency Service harus melakukan operasi berikut secara atomik:
+
+Mengunci karakter dan domisili aktifnya.
+
+Memvalidasi waktu tunggu, biaya, serta persyaratan perpindahan.
+
+Menutup riwayat domisili lama.
+
+Membuat domisili baru.
+
+Memperbarui keanggotaan RT/RW yang bergantung pada domisili.
+
+Menjadwalkan perubahan hak layanan atau komunitas yang relevan.
+
+Menerbitkan event character.residency.changed.
+
+Eligibility pemilihan yang sudah dibekukan tidak boleh diubah diam-diam akibat perpindahan tersebut. Governance Engine memutuskan validitasnya menurut aturan pemilihan yang telah diumumkan.
+
+7. Domain Boundaries & Command Ownership
+
+Pemisahan domain ditentukan berdasarkan siapa yang berhak mengubah data, bukan hanya folder kode.
+
+Command
+
+	
+
+Domain pemilik
+
+	
+
+Domain lain yang digunakan
+
+
+
+
+Create Character
+
+	
+
+Character
+
+	
+
+Core, World, Social, Economy
+
+
+
+
+Move Residence
+
+	
+
+Social
+
+	
+
+Character, World, Governance
+
+
+
+
+Start Production
+
+	
+
+Economy
+
+	
+
+Character, World
+
+
+
+
+Place Market Order
+
+	
+
+Economy
+
+	
+
+Inventory, Ledger
+
+
+
+
+Create Cooperative
+
+	
+
+Social
+
+	
+
+Core, Economy
+
+
+
+
+Contribute to Community
+
+	
+
+Social
+
+	
+
+Economy, Reputation
+
+
+
+
+Register Candidate
+
+	
+
+Governance
+
+	
+
+Character, Social
+
+
+
+
+Cast Election Ballot
+
+	
+
+Governance
+
+	
+
+Character, Residency
+
+
+
+
+Approve Public Project
+
+	
+
+Governance
+
+	
+
+Economy Budget
+
+
+
+
+Complete Construction
+
+	
+
+Project/World
+
+	
+
+Economy, Governance
+
+
+
+
+Execute World Tick
+
+	
+
+Simulation
+
+	
+
+World, Economy, Social, Governance
+
+Untuk MVP, Project Service merupakan bagian dari Governance pada sisi persetujuan dan pendanaan, sementara penerapan perubahan infrastruktur dilakukan oleh World Engine.
+
+Prinsip dependency direction
+
+Modul tidak diperbolehkan mengubah tabel domain lain melalui SQL bebas.
+
+Contoh: Social Service tidak melakukan:
+
+SQL
+UPDATE economy.money_accounts
+SET balance_minor = balance_minor - 500;
+
+Sebagai gantinya, Social Service memanggil interface Ledger Service dengan transaction context yang sama.
+
+Go
+type LedgerService interface {
+    TransferInTx(
+        ctx context.Context,
+        tx Tx,
+        request TransferRequest,
+    ) (JournalID, error)
+}
+
+Ini menjaga aturan ekonomi tetap konsisten, bahkan ketika uang berpindah untuk kontribusi sosial atau pembayaran pemerintahan.
+
+8. Command Processing, Transactions & Idempotency
+
+Game MMORPG sangat bergantung pada integritas state.
+
+Satu permintaan pemain mungkin dikirim dua kali karena koneksi internet terputus, browser melakukan retry, atau tombol ditekan berulang.
+
+Permintaan ganda tidak boleh menghasilkan uang, item, suara, atau reward ganda.
+
+Command lifecycle
+
+Receive Command
+
+API menerima JWT, payload, dan Idempotency-Key.
+
+Authenticate & Authorize
+
+Backend memvalidasi karakter, world, kepemilikan, status, dan kewenangan tindakan.
+
+Validate Domain Rules
+
+Periksa saldo, energi, stok, waktu, kapasitas, dan persyaratan lain.
+
+Begin Database Transaction
+
+Gunakan isolasi transaksi yang sesuai dan kunci state yang harus dilindungi.
+
+Apply State Changes
+
+Mutasi dilakukan melalui domain service, termasuk ledger, inventory, dan status pekerjaan.
+
+Save Result & Outbox
+
+Simpan hasil command, audit event, dan notifikasi dalam transaksi yang sama.
+
+Commit & Respond
+
+Jika berhasil, kembalikan hasil. Jika konflik serialisasi, retry seluruh transaksi dengan batas yang jelas.
+
+PostgreSQL mendokumentasikan bahwa transaksi SERIALIZABLE dapat mengalami serialization failure, sehingga aplikasi perlu mengulang transaksi secara utuh, termasuk logika pengambilan keputusan yang bergantung pada data yang dibaca. 
+PostgreSQL
++1
+
+Idempotency contract
+
+Setiap command mutasi menggunakan kombinasi unik:
+
+(world_id, actor_id, command_type, idempotency_key)
+
+Selain itu disimpan request_hash agar key yang sama tidak dapat digunakan untuk payload berbeda.
+
+Kondisi
+
+	
+
+Respons
+
+
+
+
+Key baru
+
+	
+
+Jalankan command
+
+
+
+
+Key sama, payload sama, sudah selesai
+
+	
+
+Kembalikan hasil sebelumnya
+
+
+
+
+Key sama, payload berbeda
+
+	
+
+409 IDEMPOTENCY_CONFLICT
+
+
+
+
+Command masih diproses
+
+	
+
+Respons pending atau conflict yang aman di-retry
+
+
+
+
+Command pernah gagal validasi permanen
+
+	
+
+Kembalikan error yang sesuai tanpa mutasi ganda
+
+Contoh tabel Command Requests
+SQL
+
+CREATE TABLE core.command_requests (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    world_id UUID NOT NULL,
+    actor_id UUID NOT NULL,
+    command_type TEXT NOT NULL,
+    idempotency_key TEXT NOT NULL,
+    request_hash TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (
+        status IN (
+            'processing', 'completed', 'rejected'
+        )
+    ),
+    response_code INTEGER,
+    response_body JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    completed_at TIMESTAMPTZ,
+
+    FOREIGN KEY (world_id, actor_id)
+        REFERENCES core.actors(world_id, id),
+
+    UNIQUE (
+        world_id, actor_id,
+        command_type, idempotency_key
+    )
+);
+
+
+Penanganan in-flight command harus memakai locking dan transaksi yang terkontrol. Jangan commit status processing lalu membiarkannya menggantung selamanya tanpa mekanisme lease atau recovery.
+
+Untuk MVP, transaksi ekonomi yang singkat dapat menyimpan record idempotency dan hasil akhirnya dalam satu transaksi PostgreSQL. Pekerjaan yang berlangsung lama menggunakan status durable pada scheduled_jobs.
+
+9. Transactional Outbox & Domain Events
+
+NUSA perlu event antarmodul, tetapi tidak perlu message broker eksternal sejak awal.
+
+Gunakan PostgreSQL Transactional Outbox.
+
+Game Command
+
+Contoh: Production Completed
+
+PostgreSQL Transaction
+
+Update Inventory + Job Status + Insert Outbox
+
+Outbox Dispatcher
+
+Membaca event yang sudah commit
+
+Reputation
+
+Evaluasi event sah
+
+Notifications
+
+Kirim kabar ke pemain
+
+Analytics
+
+Perbarui statistik
+
+World News
+
+Publikasikan peristiwa
+
+Standar Event Envelope
+JSON
+
+{
+  "event_id": "uuid",
+  "event_type": "economy.production.completed",
+  "event_version": 1,
+  "world_id": "world-uuid",
+  "aggregate_type": "production_job",
+  "aggregate_id": "job-uuid",
+  "aggregate_version": 3,
+  "actor_id": "actor-uuid",
+  "occurred_at": "2026-10-31T08:00:00Z",
+  "correlation_id": "command-uuid",
+  "causation_id": "previous-event-uuid-or-null",
+  "payload": {
+    "recipe_code": "FARM_GRAIN",
+    "region_id": "region-uuid",
+    "produced_quantity": 10
+  }
+}
+
+Event naming convention
+
+Gunakan bentuk:
+
+{domain}.{aggregate}.{past_tense_action}
+
+Contoh:
+
+Plain text
+character.created
+character.residency.changed
+
+economy.production.completed
+economy.trade.settled
+economy.shipment.delivered
+
+governance.election.certified
+governance.project.authorized
+governance.project.completed
+
+social.organization.created
+social.contribution.confirmed
+
+world.event.started
+world.tick.committed
+Event delivery semantics
+
+Outbox menggunakan at-least-once delivery, sehingga consumer harus idempotent.
+
+Misalnya:
+
+Plain text
+event_id = ABC
+consumer = reputation
+
+Jika kombinasi itu sudah tercatat dalam processed_events, consumer tidak mengulang reward reputasi.
+
+Event yang mengubah state ekonomi tidak diproses dengan asumsi bahwa notifikasi akan selalu datang satu kali. Kegagalan setelah broadcast tetapi sebelum penandaan outbox berhasil dapat membuat event terkirim ulang, dan client perlu melakukan deduplikasi berdasarkan event_id.
+
+Cross-module transaction policy
+
+Operasi
+
+	
+
+Harus atomik
+
+	
+
+Boleh async
+
+
+
+
+Pembelian barang dan pembayaran
+
+	
+
+Ya
+
+	
+
+Notifikasi
+
+
+
+
+Pembayaran gaji dan catatan pekerjaan
+
+	
+
+Ya
+
+	
+
+Update feed
+
+
+
+
+Donasi uang dan pencatatan kontribusi
+
+	
+
+Ya
+
+	
+
+Evaluasi reputasi
+
+
+
+
+Pengesahan proyek dan reservasi anggaran
+
+	
+
+Ya
+
+	
+
+Pengumuman publik
+
+
+
+
+Penyelesaian konstruksi dan penerapan modifier
+
+	
+
+Ya
+
+	
+
+Analitik
+
+
+
+
+Perhitungan tick dan state commit
+
+	
+
+Ya
+
+	
+
+Broadcast perubahan
+
+Ketika satu event dijadikan pemicu ekonomi baru, consumer harus menggunakan command internal dengan idempotency key dan pemeriksaan domain yang sama seperti command pemain.
+
+10. Simulation Runtime — World Engine & Action Workers
+
+Kita mempertahankan 1 hari simulasi = 6 jam nyata dari GDD v0.2.
+
+Namun world tick bukan satu-satunya proses backend yang berjalan.
+
+Jenis proses
+
+Worker
+
+	
+
+Pemicu
+
+	
+
+Fungsi
+
+
+
+
+World Tick
+
+	
+
+Setiap 6 jam nyata
+
+	
+
+NPC, produksi agregat, konsumsi, kesejahteraan
+
+
+
+
+Scheduled Actions
+
+	
+
+Setiap menit atau melalui scheduler due-time
+
+	
+
+Pekerjaan pemain, produksi, cooldown
+
+
+
+
+Market Matching
+
+	
+
+Setelah order masuk / batch terjadwal
+
+	
+
+Mencocokkan order lokal
+
+
+
+
+Shipment Completion
+
+	
+
+Saat arrive_at
+
+	
+
+Penyelesaian pengiriman
+
+
+
+
+Governance Scheduler
+
+	
+
+Jadwal election/proposal/term
+
+	
+
+Transisi pemilihan dan jabatan
+
+
+
+
+Event Processor
+
+	
+
+Outbox queue
+
+	
+
+Notifikasi dan side effect non-transaksional
+
+
+
+
+Metrics/Snapshot
+
+	
+
+Jadwal tertentu
+
+	
+
+Histori, dashboard, pemantauan
+
+Untuk MVP, Scheduled Actions, Shipment Completion, dan Market Matching dapat dijalankan oleh satu executable worker yang memiliki beberapa job handler.
+
+World tick sequence
+Acquire World Lock
+Load State and Ruleset
+Apply Environmental Effects
+Allocate NPC Labor
+Process NPC Production andWages
+Market and Consumption
+Update Region Indicators
+Generate Future Events
+Validate Invariants
+State valid?
+Commit Tick, Ledger, Inventoryand Outbox
+Rollback and Report Failure
+Publish Outbox Events
+Yes
+No
+Sinkronisasi aksi pemain dan world tick
+
+Ada dua jenis perubahan state:
+
+Immediate state changes: pembelian, transfer, reservasi item, dan perubahan status yang diproses saat command diterima.
+
+Scheduled state changes: panen, shipment, perkembangan proyek, konsumsi populasi NPC, dan pemilihan yang diselesaikan pada waktu tertentu.
+
+Jika sebuah aksi selesai tepat saat world tick berlangsung, database transaction menentukan urutan perubahan yang sah.
+
+Untuk MVP, world tick memproses empat wilayah secara berurutan dalam satu transaksi yang dibatasi durasinya.
+
+Apabila kelak perhitungan terlalu berat, engine dapat berpindah ke mekanisme snapshot dan optimistic concurrency dengan validasi state_version ketika commit.
+
+Jangan membagi satu tick ekonomi menjadi transaksi terpisah per desa tanpa mendesain settlement lintas wilayah. Hal itu berisiko menyebabkan perdagangan yang hanya tercatat di satu sisi.
+
+Scheduled Job Model
+Plain text
+ops.scheduled_jobs
+├── id
+├── world_id
+├── job_type
+├── aggregate_id
+├── due_at
+├── status
+├── attempt_count
+├── lease_owner
+├── lease_expires_at
+├── idempotency_key
+├── last_error_code
+└── completed_at
+
+Job status:
+
+pending → leased → completed
+
+Cabang error: retryable_failed, terminal_failed, dan cancelled.
+
+Worker mengambil antrean menggunakan locking dan lease. Jika worker mati, job dapat diambil ulang setelah lease berakhir.
+
+Job yang dicoba ulang harus memeriksa state aktual. Misalnya shipment yang sudah delivered tidak boleh diproses ulang menjadi penambahan stok kedua.
+
+PostgreSQL SKIP LOCKED cocok untuk antrean semacam ini, tetapi tidak untuk melewati order dalam market yang harus mematuhi prioritas harga-waktu. 
+PostgreSQL
+
+11. Deterministic Simulation & Replay
+
+Project NUSA perlu alat untuk menguji apakah ekonomi dan masyarakat dapat berjalan ratusan siklus tanpa mengalami kerusakan.
+
+Karena itu, Simulation Engine dirancang sebagai kumpulan fungsi deterministik.
+
+Interface utama
+Go
+
+type SimulationInput struct {
+    WorldID        uuid.UUID
+    TickNumber     int64
+    WorldSeed      int64
+    RulesetVersion string
+    State          WorldSnapshot
+}
+
+type SimulationResult struct {
+    Changes        []StateChange
+    LedgerJournals []JournalDraft
+    InventoryMoves []InventoryMove
+    Events         []DomainEvent
+    StateHash      string
+}
+
+type Engine interface {
+    Calculate(
+        ctx context.Context,
+        input SimulationInput,
+    ) (SimulationResult, error)
+}
+
+
+Calculate() tidak melakukan penulisan database, pemanggilan jaringan, atau pembacaan waktu sistem secara langsung.
+
+Seluruh variabel yang memengaruhi hasil harus menjadi input, termasuk aturan, state, tick, jadwal event, dan seed randomness.
+
+Replay Requirements
+
+Untuk seed, ruleset, dan urutan aksi yang sama:
+
+𝐻
+𝑎
+𝑠
+ℎ
+(
+𝑆
+𝑡
+𝑎
+𝑡
+𝑒
+𝑡
+𝑖
+𝑐
+𝑘
+,
+𝑛
+)
+=
+𝐻
+𝑎
+𝑠
+ℎ
+(
+𝑅
+𝑒
+𝑝
+𝑙
+𝑎
+𝑦
+𝑆
+𝑡
+𝑎
+𝑡
+𝑒
+𝑡
+𝑖
+𝑐
+𝑘
+,
+𝑛
+)
+Hash(State
+tick,n
+	​
+
+)=Hash(ReplayState
+tick,n
+	​
+
+)
+
+Hash harus menggunakan serialisasi deterministik dengan urutan tetap dan mengecualikan timestamp operasional yang tidak memengaruhi gameplay.
+
+Setiap versi ruleset dipertahankan agar histori dapat direplay dengan aturan yang berlaku saat itu, bukan selalu menggunakan aturan terbaru.
+
+World Recovery
+
+Jika worker mati selama 24 jam nyata, berarti ada empat hari simulasi yang belum diproses.
+
+Saat aktif kembali:
+
+Baca last_tick_no.
+
+Hitung semua tick yang seharusnya jatuh tempo.
+
+Jalankan secara berurutan.
+
+Commit tiap tick tepat satu kali.
+
+Batasi jumlah catch-up per eksekusi, misalnya empat tick.
+
+Lanjutkan hingga seluruh ketertinggalan selesai.
+
+Selama catch-up, status world dapat ditandai recovering agar client mendapat informasi keterlambatan simulasi.
+
+Kegagalan satu tick tidak boleh dilewati begitu saja untuk menjalankan tick berikutnya yang bergantung pada state tersebut.
+
+12. Unified API Architecture
+
+Seluruh game client mengakses satu API berbasis Go.
+
+Untuk MVP:
+
+https://api.nusa.example/v1
+
+Domain tersebut adalah placeholder dokumentasi, bukan domain yang sudah didaftarkan.
+
+API conventions
+
+Aspek
+
+	
+
+Standar
+
+
+
+
+Protocol
+
+	
+
+HTTPS
+
+
+
+
+Format
+
+	
+
+JSON
+
+
+
+
+Authentication
+
+	
+
+Supabase-issued JWT
+
+
+
+
+Authorization
+
+	
+
+Server-side scoped permissions
+
+
+
+
+API versioning
+
+	
+
+/v1/
+
+
+
+
+Resource IDs
+
+	
+
+UUID
+
+
+
+
+Money
+
+	
+
+Integer dalam unit terkecil
+
+
+
+
+Time
+
+	
+
+ISO 8601 UTC
+
+
+
+
+Pagination
+
+	
+
+Cursor-based untuk feed dan histori
+
+
+
+
+Command retry
+
+	
+
+Idempotency-Key
+
+
+
+
+Localization
+
+	
+
+Accept-Language dan preferensi akun
+
+
+
+
+Error
+
+	
+
+Structured error code + trace ID
+
+Unified endpoint map
+
+Domain
+
+	
+
+API prefix
+
+
+
+
+Character
+
+	
+
+/v1/characters
+
+
+
+
+World
+
+	
+
+/v1/worlds, /v1/regions
+
+
+
+
+Economy
+
+	
+
+/v1/economy
+
+
+
+
+Market
+
+	
+
+/v1/markets
+
+
+
+
+Governance
+
+	
+
+/v1/governance
+
+
+
+
+Social
+
+	
+
+/v1/social
+
+
+
+
+Communication
+
+	
+
+/v1/communications
+
+
+
+
+Notifications
+
+	
+
+/v1/notifications
+
+
+
+
+Internal Admin
+
+	
+
+/v1/admin
+
+Endpoint internal admin harus menggunakan autentikasi dan izin terpisah serta tidak hanya dilindungi oleh URL yang sulit ditebak.
+
+Standard response
+JSON
+
+{
+  "data": {
+    "character_id": "character-uuid",
+    "display_name": "Arga Pratama",
+    "level": 8,
+    "world_id": "world-uuid"
+  },
+  "meta": {
+    "request_id": "request-uuid",
+    "api_version": "v1",
+    "world_tick": 126,
+    "state_version": 318
+  }
+}
+
+Standard error
+JSON
+
+{
+  "error": {
+    "code": "ECONOMY_INSUFFICIENT_FUNDS",
+    "message_key": "errors.economy.insufficient_funds",
+    "params": {
+      "required": 500,
+      "available": 320
+    },
+    "retryable": false,
+    "request_id": "request-uuid"
+  }
+}
+
+
+message_key diterjemahkan oleh frontend. Backend boleh menyediakan pesan fallback, tetapi tidak perlu menyimpan seluruh teks error dalam banyak bahasa pada setiap handler.
+
+Standard HTTP mapping
+
+HTTP Status
+
+	
+
+Penggunaan
+
+
+
+
+200
+
+	
+
+Read atau command sukses
+
+
+
+
+201
+
+	
+
+Resource baru dibuat
+
+
+
+
+202
+
+	
+
+Scheduled action diterima
+
+
+
+
+400
+
+	
+
+Request tidak valid secara format
+
+
+
+
+401
+
+	
+
+Belum terautentikasi
+
+
+
+
+403
+
+	
+
+Tidak mempunyai kewenangan
+
+
+
+
+404
+
+	
+
+Resource tidak ditemukan atau tidak boleh diungkap
+
+
+
+
+409
+
+	
+
+Konflik state, concurrency, idempotency
+
+
+
+
+422
+
+	
+
+Valid secara format, melanggar aturan domain
+
+
+
+
+429
+
+	
+
+Rate limit
+
+
+
+
+500
+
+	
+
+Kegagalan internal
+
+
+
+
+503
+
+	
+
+Layanan atau world sedang tidak tersedia
+
+Untuk aksi penting, response dapat menyertakan action_id agar client bisa memeriksa status tanpa mengirim ulang command yang sama.
+
+13. Authentication, Authorization & Security
+Authentication flow
+PostgreSQL
+Go API
+Supabase Auth
+Next.js Client
+PostgreSQL
+Go API
+Supabase Auth
+Next.js Client
+Login
+Access Token
+Request with Bearer Token
+Verify JWT and claims
+Load character and actor
+Check domain permissions
+Execute authorized command
+Committed result
+Response
+
+Go harus memvalidasi signature JWT melalui mekanisme verifikasi kunci yang sesuai dengan konfigurasi Supabase Auth, sekaligus memeriksa expiry dan klaim yang relevan.
+
+Jangan sekadar melakukan decode JWT lalu mempercayai user_id.
+
+Authorization layers
+
+Saya menyarankan empat lapisan permission.
+
+Layer
+
+	
+
+Pertanyaan
+
+
+
+
+Authentication
+
+	
+
+Siapa user ini?
+
+
+
+
+Character Permission
+
+	
+
+Apakah karakternya aktif dan boleh menjalankan tindakan ini?
+
+
+
+
+Resource Ownership
+
+	
+
+Apakah ia memiliki atau diberi mandat atas aset tersebut?
+
+
+
+
+Institutional Authority
+
+	
+
+Apakah jabatannya mengizinkan tindakan pada wilayah dan waktu tersebut?
+
+Contoh satu karakter yang berperan sebagai pemilik perusahaan, ketua koperasi, dan kepala desa.
+
+Ia boleh mengelola perusahaan sesuai izin perusahaan, mengelola koperasi sesuai mandat koperasi, serta menjalankan pemerintahan sesuai jabatannya.
+
+Ketiga permission itu tidak boleh digabung menjadi satu hak admin besar.
+
+Permission evaluation
+Plain text
+Can(actor, action, resource, context)
+
+Checks:
+  1. Actor status
+  2. World scope
+  3. Resource ownership / membership
+  4. Active role or office term
+  5. Regional authority
+  6. Temporal eligibility
+  7. Conflict-of-interest rules
+  8. Domain-specific constraints
+PostgreSQL security rules
+
+Schema ledger, pemilihan privat, dan audit internal tidak diekspos untuk penulisan langsung oleh client.
+
+Gunakan role database dengan hak minimum untuk Go API dan worker.
+
+Peran migration harus terpisah dari peran runtime.
+
+RLS digunakan pada data yang memang perlu diakses melalui layanan Supabase secara langsung.
+
+Hindari mengirim secret key Supabase ke browser.
+
+Audit log sensitif hanya bisa dibaca oleh pengguna atau operator yang berwenang.
+
+Realtime security
+
+Realtime Broadcast digunakan untuk notifikasi, chat, update pasar, dan aktivitas world.
+
+Dokumentasi Supabase menyediakan RLS authorization untuk private channels dan menyarankan Broadcast dibanding Postgres Changes pada kasus yang membutuhkan skalabilitas lebih baik. 
+Supabase Docs
++1
+
+Namun ada hal penting: otorisasi Realtime dapat di-cache sepanjang koneksi, sehingga pencabutan akses ke channel privat tidak selalu langsung terlihat pada koneksi yang sudah aktif. Dokumentasi Supabase menjelaskan bahwa kebijakan diperbarui saat subscribe atau ketika access token baru dikirim, dan koneksi berakhir ketika JWT kedaluwarsa. 
+Supabase Docs
+
+Karena itu, untuk chat organisasi:
+
+Pemeriksaan keanggotaan dilakukan ulang pada setiap operasi baca/tulis API.
+
+Gunakan private channels dan kebijakan authorization yang spesifik.
+
+Saat anggota dikeluarkan, rotasi topic atau lakukan mekanisme reconnect/re-auth sesuai kebutuhan keamanan.
+
+Jangan memasukkan informasi sangat sensitif dalam broadcast yang hanya mengandalkan topic lama.
+
+Anti-cheat strategy
+
+Serangan
+
+	
+
+Perlindungan
+
+
+
+
+Manipulasi saldo dari client
+
+	
+
+Server-authoritative ledger
+
+
+
+
+Duplicate item
+
+	
+
+Atomic inventory movements
+
+
+
+
+Menyelesaikan pekerjaan terlalu cepat
+
+	
+
+Server-side time validation
+
+
+
+
+Spam market order
+
+	
+
+Rate limit, order limit, biaya relevan
+
+
+
+
+Multi-account election fraud
+
+	
+
+Eligibility, abuse detection, vote freeze
+
+
+
+
+Self-trading untuk farming reputasi
+
+	
+
+Wash-trade detection dan source validation
+
+
+
+
+Penyalahgunaan jabatan
+
+	
+
+Scoped RBAC dan audit
+
+
+
+
+Spam organisasi/chat
+
+	
+
+Moderasi, rate limit, block
+
+
+
+
+Mengakses world lain
+
+	
+
+World-scoped foreign keys dan authorization
+
+14. Frontend Architecture — Next.js
+
+Frontend menggunakan Next.js App Router dengan komponen server untuk data yang cocok dirender server-side dan komponen client untuk interaksi permainan.
+
+Route structure
+Plain text
+apps/web/
+└── src/
+    ├── app/
+    │   └── [locale]/
+    │       ├── (auth)/
+    │       │   ├── login/
+    │       │   └── register/
+    │       └── (game)/
+    │           ├── dashboard/
+    │           ├── character/
+    │           ├── world/
+    │           │   └── [regionId]/
+    │           ├── economy/
+    │           ├── market/
+    │           ├── businesses/
+    │           ├── governance/
+    │           ├── community/
+    │           └── messages/
+    ├── features/
+    │   ├── character/
+    │   ├── world/
+    │   ├── economy/
+    │   ├── governance/
+    │   └── social/
+    ├── components/
+    ├── lib/
+    │   ├── api/
+    │   ├── auth/
+    │   └── realtime/
+    └── i18n/
+        ├── id-ID.json
+        └── en-US.json
+
+Struktur locale berbasis subpath selaras dengan pola internationalized routing Next.js App Router. 
+Next.js
+
+Prinsip state frontend
+
+Server State: data karakter, saldo, market, proyek, notifikasi, dan world diperoleh dari Go API.
+
+Local UI State: modal, tab aktif, filter tabel, preferensi tampilan, dan form yang belum disubmit.
+
+Jangan menyimpan saldo final atau hasil transaksi hanya dalam local state lalu menganggapnya sudah berhasil.
+
+Untuk aksi ekonomi:
+
+Pemain mengirim command.
+
+UI menampilkan status sedang diproses.
+
+Backend memberikan hasil.
+
+Data terkait di-refresh atau disinkronisasi menggunakan event.
+
+UI menampilkan state yang dikonfirmasi server.
+
+Optimistic UI boleh digunakan untuk interaksi ringan seperti pilihan tab atau draft komentar. Untuk uang, inventaris, dan voting, prioritaskan konfirmasi server.
+
+Game Shell
+NUSA / World Dashboard
+
+Sumberjati · World Tick #126
+
+Energi
+
+75/100
+
+Saldo
+
+2.450
+
+Reputasi
+
+72
+
+Character
+
+World
+
+Economy
+
+Governance
+
+Community
+
+Messages
+
+Mockup struktur modul utama. Navigasi belum terhubung dan seluruh data merupakan ilustrasi.
+
+Enam area tersebut dapat menjadi fondasi UI Kit. Desain visual final bisa menggunakan gaya strategi modern yang kuat secara tipografi, ikon, dan sistem kartu tanpa memerlukan banyak ilustrasi berat.
+
+15. Repository Architecture
+
+Saya merekomendasikan satu repository untuk fase awal, dengan Go dan Next.js tetap mempunyai toolchain serta pipeline build masing-masing.
+
+Plain text
+nusa/
+├── apps/
+│   ├── web/                  # Next.js
+│   └── admin/                # Optional, later
+│
+├── services/
+│   └── game/
+│       ├── cmd/
+│       │   ├── api/
+│       │   ├── worker/
+│       │   ├── simulator/
+│       │   └── seed/
+│       ├── internal/
+│       │   ├── core/
+│       │   ├── character/
+│       │   ├── world/
+│       │   ├── simulation/
+│       │   ├── economy/
+│       │   ├── governance/
+│       │   ├── social/
+│       │   ├── communication/
+│       │   ├── localization/
+│       │   └── platform/
+│       ├── go.mod
+│       └── go.sum
+│
+├── packages/
+│   ├── api-client/           # Generated TypeScript client
+│   ├── shared-types/         # Non-secret public DTOs
+│   └── ui/                   # Shared UI components
+│
+├── database/
+│   ├── migrations/
+│   ├── seeds/
+│   └── fixtures/
+│
+├── rulesets/
+│   ├── world/
+│   ├── economy/
+│   ├── governance/
+│   └── social/
+│
+├── specs/
+│   └── openapi/
+│
+├── docs/
+│   ├── gdd/
+│   ├── architecture/
+│   ├── adr/
+│   └── runbooks/
+│
+├── deployments/
+│   ├── docker/
+│   └── cloud-run/
+│
+└── .github/
+    └── workflows/
+Toolchain yang direkomendasikan
+
+Kebutuhan
+
+	
+
+Pendekatan
+
+
+
+
+Backend language
+
+	
+
+Go
+
+
+
+
+Database driver
+
+	
+
+pgx
+
+
+
+
+SQL queries
+
+	
+
+Explicit SQL, dengan code generation opsional
+
+
+
+
+HTTP
+
+	
+
+net/http + router ringan
+
+
+
+
+API specification
+
+	
+
+OpenAPI
+
+
+
+
+Frontend
+
+	
+
+Next.js + TypeScript
+
+
+
+
+API client
+
+	
+
+Generated dari OpenAPI
+
+
+
+
+Migration
+
+	
+
+Versioned SQL migration
+
+
+
+
+Test DB
+
+	
+
+PostgreSQL melalui Docker
+
+
+
+
+Background jobs
+
+	
+
+Go worker + PostgreSQL queue
+
+
+
+
+Observability
+
+	
+
+Structured logs + metrics
+
+
+
+
+CI/CD
+
+	
+
+GitHub Actions
+
+Saya tidak menyarankan memasukkan ORM besar, Kafka, Elasticsearch, Kubernetes, atau beberapa layanan cache sejak awal.
+
+Komponen tersebut bisa dipertimbangkan nanti berdasarkan kebutuhan nyata, bukan karena arsitektur MMORPG harus terlihat kompleks.
+
+16. Deployment Architecture — Vercel, Cloud Run, Supabase
+
+Untuk MVP, arsitektur deployment yang saya pilih adalah:
+
+Player Browser / PWA
+
+Indonesia & International Players
+
+Vercel
+
+Next.js frontend
+
+Cloud Run
+
+Go HTTP API
+
+Supabase PostgreSQL
+
+Database · Auth · Realtime · Storage
+
+Cloud Scheduler + Cloud Run Jobs
+
+World ticks · Scheduled actions · Outbox dispatch
+
+Google Cloud mendukung eksekusi Cloud Run Jobs melalui Cloud Scheduler. Ini cocok untuk pekerjaan yang berjalan, selesai, lalu berhenti. 
+Google Cloud Documentation
+
+Mengapa worker dipisah dari HTTP API?
+
+Cloud Run Service dengan request-based billing mengalokasikan CPU terutama ketika menangani request. Pekerjaan background yang hanya dijalankan oleh goroutine setelah response dikirim tidak cocok dijadikan mekanisme penyelesaian game yang wajib andal. 
+Google Cloud Documentation
+
+Karena itu, pada MVP kita gunakan:
+
+Komponen
+
+	
+
+Deployment
+
+
+
+
+nusa-web
+
+	
+
+Vercel
+
+
+
+
+nusa-api
+
+	
+
+Cloud Run Service
+
+
+
+
+nusa-world-tick
+
+	
+
+Cloud Run Job, terjadwal
+
+
+
+
+nusa-scheduled-actions
+
+	
+
+Cloud Run Job, pemeriksaan berkala
+
+
+
+
+nusa-outbox-dispatcher
+
+	
+
+Worker terjadwal atau digabung dengan scheduled-actions
+
+
+
+
+Database
+
+	
+
+Supabase PostgreSQL
+
+Untuk pekerjaan yang perlu respons sangat cepat, kita bisa mengeksekusi handler segera sesudah command masuk melalui proses yang aman. Scheduler tetap berfungsi sebagai mekanisme recovery.
+
+Jika aktivitas pemain meningkat, scheduled worker dapat dipindahkan ke proses selalu aktif seperti Cloud Run worker pool. Google Cloud menyediakan model Service, Job, Worker Pool, dan Instance untuk pola workload yang berbeda. 
+Google Cloud Documentation
+
+Biaya dan efisiensi
+
+Saya tidak akan menetapkan angka biaya bulanan sebelum ada benchmark.
+
+Komponen yang perlu diuji:
+
+Jumlah request API dan waktu komputasi.
+
+Jumlah eksekusi serta durasi Cloud Run Jobs.
+
+Koneksi database bersamaan.
+
+Ukuran tabel market, ledger, dan chat.
+
+Trafik Realtime.
+
+Storage, bandwidth, log, dan backup.
+
+Cloud Run Jobs dan worker yang selalu aktif mempunyai pola penagihan berbeda. Penggunaan instance-based billing juga dapat mengubah biaya layanan. 
+Google Cloud Documentation
+
+Untuk tahap pengujian, kita perlu budget alert pada layanan cloud serta pembatasan volume log agar biaya pengamatan sistem tidak melebihi biaya simulasi game itu sendiri.
+
+Environment Strategy
+
+Environment
+
+	
+
+Fungsi
+
+
+
+
+Local
+
+	
+
+Pengembangan, seed, unit/integration tests
+
+
+
+
+Staging
+
+	
+
+Simulasi penuh dan uji deployment
+
+
+
+
+Production Alpha
+
+	
+
+Closed alpha 50–100 pemain
+
+
+
+
+Production Live
+
+	
+
+Setelah stabilitas dan balancing memadai
+
+Staging dan Production harus menggunakan database serta konfigurasi secret terpisah.
+
+Jangan menggunakan dunia production sebagai tempat mencoba migration atau ruleset yang belum terverifikasi.
+
+17. Database Migration & Seeding Order
+
+Ini bagian yang sangat penting. Banyak proyek besar mengalami masalah karena migration dibuat per fitur tanpa mempertimbangkan hubungan antar-domain.
+
+Saya merekomendasikan urutan berikut.
+
+Master Migration Sequence
+
+M001 — Core World
+
+worlds, regions, constraints hierarki, world ruleset.
+
+M002 — Core Actors & Characters
+
+core.actors, game.characters, character attributes, skills.
+
+M003 — Residency & Neighborhood
+
+social.residencies, social.neighborhoods, validasi domisili.
+
+M004 — Money & Ledger
+
+Money accounts, journals, entries, posting functions, monetary controls.
+
+M005 — Commodity & Inventory
+
+Commodity catalog, inventory, reservations, movement audit.
+
+M006 — Population & Production
+
+Cohorts, resources, recipes, production jobs, employment.
+
+M007 — Market & Logistics
+
+Market orders, trades, shipments, regional price history.
+
+M008 — Simulation Infrastructure
+
+Tick records, scheduled jobs, outbox, snapshots.
+
+M009 — Organizations & Reputation
+
+Organizations, memberships, activities, contribution, reputation.
+
+M010 — Governance
+
+Offices, appointments, elections, proposals, budgets, policies, projects.
+
+M011 — Communication & Localization
+
+Messages, communication spaces, translation keys.
+
+M012 — Security & Operations
+
+Grants, RLS where applicable, audit policies, operational indexes.
+
+Penerapan role/grants yang aman harus dimulai sejak objek database pertama dibuat; M012 merupakan pemeriksaan dan penguatan final, bukan alasan membiarkan tabel sensitif terbuka hingga migration terakhir.
+
+World Seed v0.1
+NUSA Alpha Seed Configuration
+1
+
+Provinsi
+
+1
+
+Kabupaten
+
+2
+
+Kecamatan
+
+4
+
+Desa/Kelurahan
+
+Wilayah tetap
+
+Sumberjati	Desa — 2.500 NPC
+Tirtaasri	Desa — 1.800 NPC
+Mekarjaya	Desa — 2.100 NPC
+Puspasari	Kelurahan — 3.700 NPC
+
+Total populasi NPC
+
+10.100
+Seed reproducibility
+
+Seed harus menghasilkan ID dan state yang konsisten untuk lingkungan pengujian.
+
+Gunakan kode bisnis yang stabil seperti WORLD_NUSA_ALPHA, REGION_SUMBERJATI, dan COMMODITY_GRAIN daripada mengandalkan UUID acak untuk lookup.
+
+UUID tetap menjadi primary key database, tetapi command dan fixtures harus dapat mengacu pada kode yang stabil.
+
+Sediakan dua jenis seed:
+
+Minimal Seed: hanya world, region, karakter pengujian, resource, serta akun sistem.
+
+Simulation Seed: menambahkan populasi NPC, perusahaan NPC, inventaris, saldo awal, konektivitas wilayah, dan jadwal event pengujian.
+
+Jangan jalankan seed destruktif di production setelah world memiliki pemain nyata.
+
+18. CI/CD, Testing & Quality Gates
+
+Setiap perubahan kode perlu melewati pengujian sebelum boleh masuk production.
+
+CI Pipeline
+Pull Request
+Go and TypeScript Checks
+Unit Tests
+PostgreSQL Integration Tests
+Concurrency and InvariantTests
+Build Containers and Web
+Deploy Staging
+Migration and Smoke Tests
+Quality Gates Passed?
+Approved Production Release
+Block Release
+Yes
+No
+Test Pyramid
+
+Level
+
+	
+
+Pengujian
+
+
+
+
+Unit
+
+	
+
+Formula simulasi, rules engine, pricing, eligibility
+
+
+
+
+Domain Integration
+
+	
+
+Interaksi Character, World, Economy, Social
+
+
+
+
+Database Integration
+
+	
+
+Transactions, constraints, locking, ledger
+
+
+
+
+Concurrency
+
+	
+
+Double spend, market fill, ballot, budget
+
+
+
+
+Simulation Replay
+
+	
+
+Deterministic world ticks
+
+
+
+
+API Contract
+
+	
+
+Request, response, versioning, authorization
+
+
+
+
+End-to-End
+
+	
+
+Satu perjalanan pemain dari registrasi sampai aktivitas sosial
+
+
+
+
+Load & Soak
+
+	
+
+Pengujian beberapa hari simulasi dan aktivitas pemain bersamaan
+
+
+
+
+Security
+
+	
+
+Object authorization, role escalation, secret exposure
+
+Quality Gates — Alpha
+
+Berikut sasaran awal, bukan hasil benchmark yang sudah dicapai.
+
+Indikator
+
+	
+
+Sasaran awal
+
+
+
+
+Ledger imbalance
+
+	
+
+0
+
+
+
+
+Duplicate reward
+
+	
+
+0
+
+
+
+
+Negative inventory
+
+	
+
+0
+
+
+
+
+Duplicate committed tick
+
+	
+
+0
+
+
+
+
+Cross-world unauthorized access
+
+	
+
+0
+
+
+
+
+Duplicate counted ballot
+
+	
+
+0
+
+
+
+
+P95 API read latency
+
+	
+
+Di bawah 500 ms pada beban uji alpha
+
+
+
+
+World tick duration
+
+	
+
+Di bawah 30 detik untuk seed empat wilayah
+
+
+
+
+Scheduled action completion lag
+
+	
+
+Sebagian besar selesai dalam 90 detik dari due time
+
+
+
+
+Recovery
+
+	
+
+Tidak kehilangan state yang telah commit
+
+Pengujian performa harus dilakukan menggunakan database staging dan konfigurasi compute yang representatif.
+
+End-to-end test paling penting
+E2E-001 — A Player Changes the World
+Player membuat karakter dan memilih domisili Sumberjati.
+Player bekerja dan memperoleh upah yang tercatat dalam ledger.
+Player membeli bahan dan memproduksi GRAIN.
+Player menjual GRAIN ke pemain atau perusahaan NPC.
+Player bergabung dengan koperasi dan memberikan kontribusi.
+Koperasi membuat proposal pengembangan fasilitas.
+Pemerintah desa menyetujui proposal melalui prosedur yang sah.
+Proyek menggunakan uang, barang, dan tenaga kerja yang tersedia.
+World Engine menerapkan perubahan infrastruktur setelah proyek selesai.
+Pemain melihat perubahan ekonomi dan histori keputusan pada dashboard.
+
+Jika sepuluh tahapan tersebut berjalan end-to-end tanpa manipulasi manual database, berarti fondasi multiplayer sandbox mulai terbukti.
+
+19. Implementation Roadmap — dari GDD menjadi game playable
+
+Saya merekomendasikan pengembangan melalui enam milestone, bukan mencoba mengimplementasikan seluruh domain sekaligus.
+
+Project NUSA — Alpha Implementation Plan
+
+Pilih milestone untuk melihat target implementasi
+
+P01
+P02
+P03
+P04
+P05
+P06
+
+P01
+
+World & Character Foundation
+Auth, karakter, actors, region hierarchy, domisili, dashboard wilayah.
+
+EXIT CRITERIA
+
+Pemain bisa masuk, membuat karakter, dan melihat dunianya.
+
+P01
+
+World & Character Foundation
+
+Auth, karakter, actors, region hierarchy, domisili, dashboard wilayah.
+
+P02
+
+Monetary & Inventory Core
+
+Ledger, dompet, komoditas, inventory, pekerjaan dasar.
+
+P03
+
+Production & Market
+
+Recipe, produksi, perusahaan sederhana, order book, settlement.
+
+P04
+
+Living World Simulation
+
+Population cohorts, economic tick, cuaca, event, welfare, logistics.
+
+P05
+
+Community & Governance
+
+Organisasi, koperasi, proposal, anggaran, proyek dan election pilot.
+
+P06
+
+Closed Alpha Hardening
+
+Admin tools, moderasi, audit, anti-cheat, replay, load test dan telemetry.
+
+Prioritas pertama: P01
+
+Untuk memulai coding, saya akan menghindari semua fitur ekonomi dan politik yang belum membutuhkan database pada fase pertama.
+
+P01 difokuskan pada:
+
+Project repository dan lingkungan lokal.
+
+Database migration awal.
+
+Supabase Auth.
+
+Character creation.
+
+core.actors.
+
+world.regions.
+
+Domisili awal karakter.
+
+Read-only API untuk dashboard dan wilayah.
+
+Unit serta integration tests.
+
+Deployment staging.
+
+Hasil P01 harus sudah bisa dijalankan melalui browser. Walaupun belum memiliki ekonomi lengkap, pemain dapat mendaftar, masuk, membuat karakter, memilih desa, dan menjelajahi informasi wilayah.
+
+Ini merupakan checkpoint produk yang jelas dan dapat diuji sebelum sistem menjadi semakin kompleks.
+
+20. Risiko teknis dan strategi mitigasi
+
+Risiko
+
+	
+
+Mitigasi
+
+
+
+
+Kompleksitas lintas domain
+
+	
+
+Modular monolith dan transaction boundaries eksplisit
+
+
+
+
+Terlalu banyak database connections
+
+	
+
+Pooling, batas concurrency, monitoring
+
+
+
+
+Race condition saldo/item
+
+	
+
+Row locking, atomic postings, idempotency
+
+
+
+
+World tick terlambat
+
+	
+
+Durable scheduler dan catch-up berurutan
+
+
+
+
+NPC economy menjadi tidak stabil
+
+	
+
+Seed reproducibility, balancing, money-supply audits
+
+
+
+
+Election manipulation
+
+	
+
+Eligibility snapshots dan anti-abuse controls
+
+
+
+
+Realtime mengungkap data privat
+
+	
+
+Private topics, RLS, re-auth, minimal payload
+
+
+
+
+Perubahan ruleset merusak histori
+
+	
+
+Immutable versions dan replay
+
+
+
+
+Deployment baru merusak schema lama
+
+	
+
+Backward-compatible migrations, staged rollout
+
+
+
+
+Biaya cloud meningkat
+
+	
+
+Monitoring, per-environment budget, load testing
+
+
+
+
+Fitur bertambah tanpa akhir
+
+	
+
+MVP scope lock dan milestone exit criteria
+
+Aturan deployment dan rollback
+
+Karena seluruh pemain berbagi satu dunia persisten, rollback kode tidak otomatis berarti rollback database.
+
+Migration harus dirancang agar versi aplikasi lama tetap dapat membaca state selama masa transisi.
+
+Untuk perubahan besar, gunakan pola:
+
+Expand → Deploy Compatible Code → Migrate State → Contract
+
+Jangan menghapus kolom atau mengubah makna state yang masih digunakan worker versi sebelumnya.
+
+Jika simulasi harus dihentikan sementara, gunakan mekanisme world.status = paused dan pastikan aksi yang bergantung pada tick diperlakukan secara konsisten.
+
+21. Master Architecture Decision v0.6
+NUSA Technical Baseline
+Architecture	Modular monolith
+Identity	Supabase Auth → Character → Core Actor
+World	One persistent shared world
+Time	6 jam nyata per world day
+Simulation	Deterministic rules-based ticks
+Economy	Double-entry ledger + inventory movements
+Governance	Scoped institutional authority
+Social	Residency, community, organization, reputation
+Transactions	PostgreSQL ACID + idempotency
+Async integration	Transactional outbox
+Scheduler	Durable Go jobs
+Frontend	Next.js multilingual PWA
+Backend	Go
+Database	PostgreSQL/Supabase
+Deployment	Vercel + Cloud Run + Supabase
+Alpha scale	4 desa/kelurahan, 10.100 NPC agregat, 50–100 pemain
+22. Status keseluruhan GDD
+
+v0.1
+
+Core Gameplay & Civilization
+
+Visi MMORPG dan siklus kehidupan pemain
+
+v0.2
+
+World Design & Simulation
+
+Wilayah, NPC, sumber daya, world clock
+
+v0.3
+
+Economic System
+
+Ledger, inventory, produksi, market, bisnis
+
+v0.4
+
+Political & Governance
+
+Jabatan, election, anggaran, kebijakan
+
+v0.5
+
+Social & Community
+
+RT/RW, organisasi, koperasi, reputasi
+
+v0.6
+
+Master Architecture
+
+Integrasi domain, ERD, transaksi, API, deployment
+
+Apa yang harus dilakukan setelah v0.6?
+
+Dari sudut pandang implementasi, saya tidak menyarankan menambah banyak GDD konseptual lagi sebelum membuat versi yang bisa dimainkan.
+
+Tahap berikutnya sebaiknya Project NUSA v0.7 — MVP Implementation Specification & Sprint 01, yang berisi rancangan konkret untuk membangun fondasi aplikasi pertama:
+
+Final migration SQL untuk Core, World, Character, dan Residency.
+
+OpenAPI contract untuk login, character creation, dashboard, serta region browsing.
+
+Struktur package Go yang siap dikompilasi.
+
+Struktur Next.js App Router dan localization.
+
+Docker Compose untuk lingkungan development PostgreSQL.
+
+Seed data empat wilayah.
+
+Transaction dan repository interfaces.
+
+Unit serta integration tests.
+
+GitHub Actions, konfigurasi environment, dan deployment staging.
+
+Output v0.7 sebaiknya bukan hanya deskripsi sistem, melainkan spesifikasi yang bisa langsung digunakan untuk membangun repository dan menyelesaikan milestone P01.
+
+Kesimpulan: Project NUSA sekarang memiliki arsitektur terpadu yang memisahkan identitas, dunia, ekonomi, pemerintahan, dan masyarakat tanpa memutus hubungan di antara kelimanya. Fondasinya sengaja dibuat sederhana secara deployment, tetapi ketat secara integritas data.
+
+Itu penting karena kekuatan MMORPG ini tidak akan ditentukan oleh seberapa banyak request yang dapat diterima server, melainkan oleh kemampuan game mempertahankan satu dunia virtual yang konsisten, adil, dan terus berkembang sebagai akibat dari tindakan seluruh pemainnya.
+
+You said:
+oke
+Memproses selama 1m 44s
+ChatGPT said:
+PROJECT NUSA
+

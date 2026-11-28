@@ -1,0 +1,3375 @@
+Game Design Document v0.3 — Economic System Design
+
+Technical Specification
+Go + PostgreSQL + Next.js
+
+Fokus: Player-Driven Economy · NPC Economy · Production · Employment · Marketplace · Logistics · Public Finance · Economic Balancing
+
+1. Visi dan filosofi sistem ekonomi
+
+Project NUSA akan menggunakan Persistent Interconnected Economy, yaitu sistem ekonomi virtual yang berjalan terus-menerus dan menghubungkan aktivitas individu, perusahaan, masyarakat, dan pemerintah.
+
+Kita tidak hanya membuat sistem pemain menekan tombol Work kemudian menerima uang, seperti yang umum ditemukan pada game RPG berbasis teks.
+
+Sebaliknya, ekonomi akan dibentuk oleh aktivitas yang saling membutuhkan.
+
+NUSA Economic Ecosystem
+
+Rumah Tangga
+
+Tenaga kerja, konsumsi
+
+Produsen
+
+Pertanian, bahan baku
+
+Perusahaan
+
+Produksi, pekerjaan
+
+Pasar
+
+Perdagangan, harga
+
+Barang · Uang · Jasa · Pajak
+
+Pemerintah Daerah
+
+Anggaran, pembangunan, pelayanan publik, belanja pemerintah
+
+Setiap sektor menerima, menggunakan, dan mengalirkan sumber daya kembali ke sektor lain.
+Prinsip ekonomi Project NUSA
+
+Prinsip
+
+	
+
+Aturan fundamental
+
+
+
+
+Real production
+
+	
+
+Barang harus diproduksi dari sumber daya, bukan muncul tanpa proses.
+
+
+
+
+Monetary integrity
+
+	
+
+Setiap perubahan uang memiliki catatan transaksi yang dapat diaudit.
+
+
+
+
+Supply and demand
+
+	
+
+Harga dan volume perdagangan dipengaruhi barang serta daya beli aktual.
+
+
+
+
+Regional specialization
+
+	
+
+Setiap wilayah mempunyai keunggulan dan keterbatasan ekonomi.
+
+
+
+
+Player participation
+
+	
+
+Pemain bisa menjadi pekerja, produsen, pengusaha, distributor, dan investor.
+
+
+
+
+NPC stabilization
+
+	
+
+Populasi NPC menjaga ekonomi tetap berfungsi saat jumlah pemain sedikit.
+
+
+
+
+Public economy
+
+	
+
+Pemerintah menggunakan dana nyata dalam game untuk aktivitas pembangunan.
+
+
+
+
+Long-term persistence
+
+	
+
+Kekayaan, perusahaan, pembangunan, dan sejarah ekonomi tidak direset secara musiman.
+
+Keputusan fundamental: uang virtual tidak dapat dicairkan menjadi uang nyata. Nama mata uang sementara adalah Koin NUSA, dengan kode internal NUS. Ini adalah mata uang game biasa, bukan cryptocurrency.
+
+2. Struktur ekonomi: dari desa sampai provinsi
+
+Kita mempertahankan struktur dunia yang sudah disepakati dalam GDD v0.2.
+
+NUSA Alpha — Economic Regions
+
+Sumberjati
+
+Pertanian
+
+2.500 NPC
+
+GRAIN, VEGETABLE
+
+Tirtaasri
+
+Perkebunan & Air
+
+1.800 NPC
+
+VEGETABLE, WATER
+
+Mekarjaya
+
+Industri
+
+2.100 NPC
+
+FOOD, TOOLS
+
+Puspasari
+
+Perdagangan
+
+3.700 NPC
+
+Market, Logistics
+
+Keseluruhan 10.100 penduduk NPC merupakan populasi agregat, bukan 10.100 akun pemain atau agen AI.
+Tingkatan ekonomi
+
+Tingkatan
+
+	
+
+Fungsi ekonomi
+
+
+
+
+Desa/Kelurahan
+
+	
+
+Pekerjaan, perusahaan, sumber daya, pasar lokal, konsumsi
+
+
+
+
+Kecamatan
+
+	
+
+Koordinasi layanan, statistik ekonomi, fasilitas bersama
+
+
+
+
+Kabupaten/Kota
+
+	
+
+Proyek regional, pasar antarkecamatan, belanja publik
+
+
+
+
+Provinsi
+
+	
+
+Indikator makro, kebijakan regional, proyek lintas kabupaten
+
+
+
+
+Nasional
+
+	
+
+Kebijakan moneter simulatif dan referensi ekonomi dunia — fase lanjutan
+
+Penting: wilayah administratif bukan dompet otomatis. Setiap kas pemerintahan harus memiliki akun keuangan yang jelas, dan hak pengelolaannya mengikuti kewenangan jabatan.
+
+Dalam MVP, ekonomi aktif pada empat desa/kelurahan. Kecamatan, kabupaten, dan provinsi sudah ada dalam database dan dashboard statistik, tetapi aktivitas fiskal tingkat atas belum seluruhnya diaktifkan.
+
+3. Monetary System — bagaimana uang bekerja
+
+Sistem keuangan tidak boleh hanya menggunakan satu kolom balance pada tabel pemain.
+
+Kita membutuhkan double-entry ledger sebagai sumber audit yang sah.
+
+A. Jenis akun keuangan
+
+Jenis akun
+
+	
+
+Pemilik
+
+
+
+
+Player Wallet
+
+	
+
+Karakter pemain
+
+
+
+
+Business Account
+
+	
+
+Perusahaan pemain
+
+
+
+
+NPC Household Account
+
+	
+
+Kelompok rumah tangga NPC
+
+
+
+
+NPC Business Account
+
+	
+
+Perusahaan NPC
+
+
+
+
+Government Treasury
+
+	
+
+Pemerintah desa dan tingkat lain yang aktif
+
+
+
+
+Escrow Account
+
+	
+
+Dana transaksi yang sedang dikunci
+
+
+
+
+System Reserve
+
+	
+
+Dana sistem untuk mekanisme ekonomi terkontrol
+
+
+
+
+Monetary Control
+
+	
+
+Akun pembukuan penerbitan/pemusnahan uang, tidak bisa digunakan pemain
+
+Pemain dan perusahaannya harus mempunyai saldo terpisah. Jika pemain memiliki perusahaan, uang perusahaan bukan otomatis uang pribadi pemiliknya.
+
+Begitu juga dengan kas pemerintah. Kepala desa tidak dapat memindahkan uang kas desa ke dompet pribadi tanpa prosedur transaksi yang sah dalam aturan game.
+
+B. Ledger transaksi
+
+Setiap transaksi mempunyai satu identitas jurnal dan beberapa entri.
+
+Contoh, seorang pemain membeli 8 unit FOOD seharga 120 Koin per unit.
+
+TRANSACTION EXAMPLE — FOOD PURCHASE
+
+Nilai pembelian
+
+960 Koin
+
+Biaya pasar 1% (dibulatkan)
+
+10 Koin
+
+Pembeli
+
+−960
+
+Penjual
+
++950
+
+Kas daerah
+
++10
+
+−960 + 950 + 10 = 0
+
+Biaya pasar menjadi penerimaan kas pemerintah dalam contoh ini, sehingga tidak mengurangi jumlah uang beredar. Tarif 1% hanya parameter balancing awal.
+
+Ledger menyimpan entri bertanda positif/negatif untuk setiap akun. Penjumlahan seluruh entri dalam satu jurnal harus nol.
+
+Akun saldo yang dioptimalkan untuk pembacaan cepat tetap boleh ada, tetapi hanya diperbarui dalam transaksi database yang sama dengan ledger.
+
+C. Money supply
+
+Terdapat tiga operasi yang berbeda.
+
+Operasi
+
+	
+
+Efek terhadap uang beredar
+
+
+
+
+Transfer
+
+	
+
+Uang berpindah, total tidak berubah
+
+
+
+
+Mint
+
+	
+
+Uang baru diterbitkan, total bertambah
+
+
+
+
+Burn
+
+	
+
+Uang dimusnahkan, total berkurang
+
+Pajak, gaji, jual-beli, dan transfer pemain bukan money sink selama uangnya hanya berpindah ke akun lain.
+
+Biaya layanan yang benar-benar dibakar baru dihitung sebagai money sink.
+
+Untuk pembukuan, mint dan burn harus menggunakan akun kontrol moneter sehingga jurnal tetap seimbang secara akuntansi. Akun kontrol itu tidak ikut dihitung sebagai saldo uang beredar.
+
+D. Distribusi uang awal
+
+Usulan seed awal untuk eksperimen ekonomi:
+
+Sektor
+
+	
+
+Saldo awal
+
+
+
+
+Rumah tangga NPC
+
+	
+
+4.000.000 NUS
+
+
+
+
+Perusahaan NPC
+
+	
+
+3.000.000 NUS
+
+
+
+
+Kas pemerintahan
+
+	
+
+2.000.000 NUS
+
+
+
+
+Cadangan sistem
+
+	
+
+1.000.000 NUS
+
+
+
+
+Total
+
+	
+
+10.000.000 NUS
+
+Semua alokasi awal dicatat sebagai penerbitan uang melalui jurnal bootstrap yang unik.
+
+Pemain baru misalnya mendapatkan 2.000 NUS dari cadangan sistem, bukan dari penciptaan uang tanpa batas. Untuk 100 pemain pertama, kebutuhan modal awal adalah 200.000 NUS dari cadangan yang telah dialokasikan.
+
+Ini menghindari inflasi tidak terkendali akibat pembuatan akun baru.
+
+Sistem tetap membutuhkan kebijakan apabila cadangan modal awal habis. Pilihannya bisa berupa penyesuaian subsidi yang terukur atau penerbitan baru oleh aturan moneter yang tercatat. Jangan diam-diam membuat saldo saat sebuah akun mendaftar.
+
+4. Inventory & Commodity System
+
+Barang harus mempunyai identitas, kuantitas, kepemilikan, dan lokasi penyimpanan.
+
+Kategori barang
+
+Kategori
+
+	
+
+Contoh
+
+	
+
+Karakteristik
+
+
+
+
+Raw Material
+
+	
+
+GRAIN, LUMBER
+
+	
+
+Bahan baku produksi
+
+
+
+
+Consumable
+
+	
+
+FOOD, VEGETABLE
+
+	
+
+Dikonsumsi oleh warga
+
+
+
+
+Production Equipment
+
+	
+
+TOOLS
+
+	
+
+Dibutuhkan untuk kegiatan produksi
+
+
+
+
+Capital Asset
+
+	
+
+Mesin, fasilitas
+
+	
+
+Menghasilkan kapasitas produksi, bukan stok konsumsi
+
+
+
+
+Construction Material
+
+	
+
+Kayu, material lain
+
+	
+
+Digunakan untuk proyek
+
+
+
+
+Luxury Goods
+
+	
+
+Kosmetik, dekorasi
+
+	
+
+Fase berikutnya
+
+MVP mempertahankan lima komoditas yang telah dipilih: GRAIN, VEGETABLE, LUMBER, FOOD, dan TOOLS.
+
+WATER pada simulasi awal diperlakukan sebagai sumber daya wilayah, bukan barang perdagangan. Perdagangan air kemasan atau air industri dapat diperkenalkan melalui komoditas terpisah kelak.
+
+Status inventory
+
+Barang yang dimiliki seseorang dapat berada dalam beberapa kondisi.
+
+Status
+
+	
+
+Arti
+
+
+
+
+Available
+
+	
+
+Dapat dipakai, dijual, atau dikirim
+
+
+
+
+Reserved
+
+	
+
+Dikunci untuk order atau pekerjaan
+
+
+
+
+In Transit
+
+	
+
+Sedang dikirim ke wilayah lain
+
+
+
+
+Consumed
+
+	
+
+Sudah digunakan, tidak lagi menjadi stok
+
+
+
+
+Spoiled
+
+	
+
+Rusak atau kedaluwarsa, tidak lagi dapat digunakan
+
+Consumed dan Spoiled merupakan hasil peristiwa pengurangan inventaris, bukan saldo barang aktif yang masih bisa digunakan.
+
+Pemain tidak boleh menjual 20 FOOD ketika ia hanya memiliki 10 FOOD tersedia meskipun total inventory-nya 25 dan 15 sedang dipesan untuk transaksi lain.
+
+Semua mutasi dicatat dalam inventory_movements.
+
+Konservasi barang
+
+Untuk setiap komoditas:
+
+𝑆
+𝑎
+𝑘
+ℎ
+𝑖
+𝑟
+=
+𝑆
+𝑎
+𝑤
+𝑎
+𝑙
++
+𝑃
+𝑟
+𝑜
+𝑑
+𝑢
+𝑘
+𝑠
+𝑖
++
+𝐼
+𝑚
+𝑝
+𝑜
+𝑟
+𝑡
+−
+𝐶
+𝑜
+𝑛
+𝑠
+𝑢
+𝑚
+𝑝
+𝑡
+𝑖
+𝑜
+𝑛
+−
+𝑆
+𝑝
+𝑜
+𝑖
+𝑙
+𝑎
+𝑔
+𝑒
+−
+𝐸
+𝑥
+𝑝
+𝑜
+𝑟
+𝑡
+S
+akhir
+	​
+
+=S
+awal
+	​
+
++Produksi+Import−Consumption−Spoilage−Export
+
+Transfer antarpemain dan pengiriman antarwilayah tidak mengubah jumlah barang dunia; keduanya hanya memindahkan kepemilikan atau lokasi.
+
+Jika mekanisme produksi mengubah 3 GRAIN menjadi 2 FOOD, tiga unit GRAIN dikonsumsi dan dua unit FOOD dibuat melalui resep yang valid.
+
+5. Production System — pertanian, industri, dan manufaktur
+
+Production System menjadi penghubung antara sumber daya wilayah, tenaga kerja, modal, dan barang hasil produksi.
+
+Production Recipe
+
+Produksi
+
+	
+
+Input per batch
+
+	
+
+Output
+
+	
+
+Durasi nyata awal
+
+
+
+
+GRAIN
+
+	
+
+2 air, 1 unit tenaga kerja, akses lahan
+
+	
+
+5 GRAIN
+
+	
+
+20 menit
+
+
+
+
+VEGETABLE
+
+	
+
+2 air, 1 unit tenaga kerja, akses lahan
+
+	
+
+4 VEGETABLE
+
+	
+
+20 menit
+
+
+
+
+FOOD
+
+	
+
+3 GRAIN, 1 unit tenaga kerja
+
+	
+
+2 FOOD
+
+	
+
+15 menit
+
+
+
+
+TOOLS
+
+	
+
+2 LUMBER, 1 unit tenaga kerja
+
+	
+
+1 TOOLS
+
+	
+
+30 menit
+
+Angka tersebut untuk prototipe dan belum mencakup seluruh biaya produksi.
+
+Air dan lahan merupakan sumber daya/kapasitas wilayah. Tenaga kerja harus disediakan melalui sistem pekerjaan, dan perusahaan membutuhkan kas untuk membayar upah. Sumber LUMBER juga harus mempunyai proses produksi atau pasokan NPC yang valid sebelum TOOLS bisa diproduksi secara berkelanjutan.
+
+Status production job
+
+Queued
+
+Running
+
+Completed
+
+Cabang kegagalan: Cancelled / Failed / Expired, dengan aturan pengembalian sumber daya tersendiri.
+
+Alur produksi:
+
+Pemain memilih recipe, jumlah batch, lokasi, dan fasilitas.
+
+Backend menghitung kebutuhan bahan, energi, kapasitas, serta upah.
+
+Bahan dan kapasitas yang diperlukan direservasi dalam transaksi atomik.
+
+Proses dimasukkan ke production_jobs.
+
+Worker menyelesaikan pekerjaan setelah finish_at.
+
+Input yang digunakan dikonsumsi dan output ditambahkan ke inventory.
+
+Perubahan dicatat dalam histori produksi, inventory movement, dan ledger keuangan.
+
+Kegagalan atau pembatalan hanya mengembalikan bahan yang belum dianggap terpakai sesuai fase produksi. Tidak boleh ada celah membatalkan pekerjaan untuk mendapatkan bahan dan output sekaligus.
+
+Produktivitas wilayah
+
+Rumus pada GDD v0.2 tetap berlaku:
+
+𝑄
+=
+⌊
+𝑄
+0
+𝐹
+𝑠
+𝐹
+𝑤
+𝐹
+𝑖
+𝐹
+𝑙
+𝐹
+𝑒
+⌋
+Q=⌊Q
+0
+	​
+
+F
+s
+	​
+
+F
+w
+	​
+
+F
+i
+	​
+
+F
+l
+	​
+
+F
+e
+	​
+
+⌋
+
+Namun F_l harus merepresentasikan kecukupan atau efisiensi tenaga kerja yang benar-benar tersedia, bukan menciptakan pekerja tambahan tanpa sumbernya.
+
+Perusahaan yang tidak mampu membayar upah, tidak memiliki stok, atau tidak mempunyai kapasitas produksi tidak boleh terus menghasilkan barang hanya karena simulation tick berjalan.
+
+6. Employment System — pekerjaan dan tenaga kerja
+
+Project NUSA tidak hanya mengenal profesi sebagai label karakter. Pekerjaan merupakan kontrak ekonomi yang memiliki pemberi kerja, keterampilan, waktu, dan upah.
+
+Jenis pekerjaan
+
+Kategori
+
+	
+
+Mekanisme
+
+
+
+
+Daily Work
+
+	
+
+Aktivitas singkat untuk penghasilan awal
+
+
+
+
+Contract Work
+
+	
+
+Pekerjaan dengan kontrak dan masa berlaku
+
+
+
+
+Company Employment
+
+	
+
+Bekerja di perusahaan NPC atau pemain
+
+
+
+
+Freelance
+
+	
+
+Menawarkan jasa untuk tugas atau proyek
+
+
+
+
+Government Employment
+
+	
+
+Pekerjaan pelayanan publik sesuai mekanisme administratif
+
+
+
+
+Entrepreneurship
+
+	
+
+Mengelola bisnis sendiri dan mendapatkan laba usaha
+
+Employment Contract
+Plain text
+employment_contracts
+├── id
+├── employer_actor_id
+├── employee_character_id
+├── job_type
+├── wage_minor
+├── wage_interval
+├── required_skill
+├── starts_at
+├── ends_at
+├── contract_status
+└── created_at
+
+Alur pekerjaan terjadwal:
+
+Perusahaan memasang lowongan dengan persyaratan keahlian dan upah.
+
+Pemain melamar atau menerima tawaran.
+
+Sistem memeriksa kelayakan dan kapasitas perusahaan.
+
+Perusahaan menyediakan dana untuk kewajiban pekerjaan yang sudah disetujui.
+
+Pemain menjalankan atau menjadwalkan tugas sesuai kontrak.
+
+Worker memverifikasi penyelesaian tugas.
+
+Upah dipindahkan dari akun pemberi kerja ke akun pekerja melalui ledger.
+
+Perusahaan tidak boleh mengiklankan pekerjaan dengan gaji yang tidak mungkin dibayar jika pekerjaan itu memerlukan komitmen dana di muka.
+
+Hubungan pekerjaan dan NPC
+
+Perusahaan NPC membutuhkan pekerja dari population_cohorts dan dapat membuka sebagian posisi untuk pemain.
+
+Apabila pemain mengambil satu posisi yang tadinya akan diisi NPC, alokasi tenaga kerja NPC harus menyesuaikan agar kapasitas produksi tidak dihitung dua kali.
+
+Gaji NPC ditransfer dari akun perusahaan NPC menuju akun sektor rumah tangga NPC, kemudian digunakan untuk konsumsi dan aktivitas ekonomi lain.
+
+Dengan demikian:
+
+Perusahaan → Upah → Rumah Tangga → Konsumsi → Pendapatan Perusahaan
+
+Inilah siklus ekonomi tertutup yang perlu dijaga.
+
+7. Business System — perusahaan pemain dan NPC
+
+Saya merekomendasikan satu model perusahaan yang digunakan bersama oleh NPC dan pemain.
+
+Perbedaannya terletak pada pengambil keputusan.
+
+Perusahaan pemain dikendalikan oleh pemilik dan manajer yang diberi izin. Perusahaan NPC dikendalikan oleh aturan simulasi.
+
+Siklus perusahaan
+Business Operating Cycle
+
+Modal dan Fasilitas
+
+Bahan baku
+
+Tenaga kerja
+
+Produksi Barang dan Jasa
+
+Penjualan di Pasar
+
+Pendapatan → Biaya → Laba / Rugi
+
+Reinvestasi, gaji, dividen, pajak atau pengembangan usaha
+
+Model perusahaan
+
+Field
+
+	
+
+Keterangan
+
+
+
+
+business_type
+
+	
+
+Pertanian, industri, perdagangan, jasa
+
+
+
+
+owner_actor_id
+
+	
+
+Pemilik usaha
+
+
+
+
+region_id
+
+	
+
+Domisili operasional
+
+
+
+
+capital_account_id
+
+	
+
+Akun modal
+
+
+
+
+cash_account_id
+
+	
+
+Akun operasional
+
+
+
+
+facility_capacity
+
+	
+
+Batas produksi
+
+
+
+
+employee_capacity
+
+	
+
+Kapasitas tenaga kerja
+
+
+
+
+business_status
+
+	
+
+Active, suspended, insolvent, closed
+
+
+
+
+established_at
+
+	
+
+Tanggal pendirian
+
+Pemisahan capital_account_id bersifat opsional untuk MVP. Jika dipakai, akun modal dan kas operasional harus tetap mengikuti ledger yang sama.
+
+Profit and Loss
+
+Rumus laba usaha:
+
+𝐿
+𝑎
+𝑏
+𝑎
+=
+𝑃
+𝑒
+𝑛
+𝑑
+𝑎
+𝑝
+𝑎
+𝑡
+𝑎
+𝑛
+−
+𝐻
+𝑃
+𝑃
+−
+𝐵
+𝑖
+𝑎
+𝑦
+𝑎
+𝑂
+𝑝
+𝑒
+𝑟
+𝑎
+𝑠
+𝑖
+𝑜
+𝑛
+𝑎
+𝑙
+−
+𝑃
+𝑎
+𝑗
+𝑎
+𝑘
+Laba=Pendapatan−HPP−BiayaOperasional−Pajak
+
+HPP (harga pokok penjualan) harus berasal dari nilai bahan baku dan proses produksi, bukan sekadar harga referensi pasar.
+
+Untuk MVP, kita dapat menggunakan metode weighted average cost per barang pada perusahaan. Persediaan menjadi aset, sehingga pembelian bahan baku tidak otomatis dihitung sebagai HPP sebelum digunakan atau dijual.
+
+Pemain dapat melihat laporan keuangan sederhana:
+
+Pendapatan penjualan
+
+Biaya produksi
+
+Beban gaji
+
+Biaya transportasi dan layanan
+
+Laba/rugi
+
+Kas tersedia
+
+Nilai persediaan
+
+Perlu dibedakan antara laba dan arus kas. Perusahaan yang melaporkan laba belum tentu mempunyai cukup uang tunai untuk membayar pekerjaan berikutnya.
+
+Perusahaan NPC
+
+Perusahaan NPC menggunakan aturan seperti:
+
+YAML
+npc_business_policy:
+  production:
+    target_stock_days: 3
+    min_cash_reserve: 5000
+    max_capacity_utilization: 0.85
+
+  purchasing:
+    allow_input_substitution: false
+    max_bid_premium: 0.10
+
+  selling:
+    min_margin_target: 0.05
+    max_daily_sell_fraction: 0.80
+
+  employment:
+    prioritize_existing_workers: true
+    reduce_activity_when_insolvent: true
+
+Ini contoh parameter balancing, bukan jaminan setiap perusahaan akan selalu mendapatkan margin positif.
+
+Perusahaan NPC tidak diberi keuntungan otomatis. Jika merugi terus-menerus, perusahaan dapat mengurangi produksi, menghentikan perekrutan, membutuhkan modal baru, atau bangkrut.
+
+Agar dunia tidak berhenti karena sektor tertentu bangkrut, kita dapat menyediakan mekanisme reorganisasi perusahaan NPC atau penyedia layanan dasar yang didanai secara eksplisit oleh sistem/pemerintah.
+
+8. Marketplace System — perdagangan yang digerakkan pemain
+
+Untuk MVP, saya menyarankan regional order book.
+
+Setiap wilayah memiliki daftar order beli dan jual untuk masing-masing komoditas.
+
+Contoh pasar FOOD:
+
+PASAR PUSPASARI
+
+FOOD / NUS
+Mock Market
+
+Buy Orders
+
+Harga
+
+	
+
+Qty
+
+
+
+
+118
+
+	20
+
+
+116
+
+	45
+
+
+114
+
+	60
+
+Sell Orders
+
+Harga
+
+	
+
+Qty
+
+
+
+
+120
+
+	30
+
+
+122
+
+	25
+
+
+125
+
+	50
+
+Best Bid118
+
+Best Ask120
+
+Spread2 NUS
+
+Angka sepenuhnya ilustratif. Order book ini tidak terhubung ke server game.
+Jenis order MVP
+
+Limit Buy: pemain menentukan harga maksimum dan jumlah pembelian.
+
+Limit Sell: pemain menentukan harga minimum dan jumlah penjualan.
+
+Immediate-Or-Cancel (IOC): opsi lanjutan yang mencocokkan order tersedia saat itu dan membatalkan sisa yang tidak terpenuhi.
+
+Market order tanpa batas harga sebaiknya tidak diaktifkan sejak awal karena berpotensi menghasilkan harga ekstrem pada pasar dengan likuiditas rendah.
+
+Matching Engine
+
+Gunakan mekanisme Price-Time Priority:
+
+Order beli dengan harga tertinggi diprioritaskan.
+
+Order jual dengan harga terendah diprioritaskan.
+
+Jika harga sama, order yang masuk lebih dahulu diprioritaskan.
+
+Jika order bertemu, transaksi terjadi pada harga order yang sudah berada di buku terlebih dahulu (resting order).
+
+Pemenuhan sebagian (partial fill) diperbolehkan.
+
+Urutan perlu mempunyai nomor sekuens database yang stabil; jangan hanya bergantung pada timestamp jika beberapa order dapat memiliki waktu yang sama.
+
+Escrow dan reservasi
+
+Saat pemain memasang Limit Buy:
+
+Dana sebesar limit_price × quantity dikirim dari dompet pemain ke akun escrow order.
+
+Order aktif hanya setelah pendanaan berhasil.
+
+Ketika matching terjadi pada harga lebih rendah, selisih dana yang tidak diperlukan dikembalikan sesuai perhitungan escrow.
+
+Ketika order dibatalkan, sisa dana escrow dikembalikan.
+
+Saat pemain memasang Limit Sell:
+
+Barang berpindah dari available menjadi reserved.
+
+Barang tidak dapat dijual melalui order lain atau digunakan untuk produksi.
+
+Ketika order terisi, barang dipindahkan ke pembeli.
+
+Ketika order dibatalkan, sisa barang dilepas kembali.
+
+Untuk satu mata uang dan biaya pasar yang dipotong dari hasil penjualan, escrow pembeli cukup menahan nilai maksimum barang. Jika kelak biaya dibebankan kepada pembeli, jumlah escrow harus diperluas untuk menutup biaya maksimum tersebut.
+
+Pajak dan biaya pasar
+
+Pada tahap awal, tarif biaya pasar sebesar 1% dari nilai transaksi dapat dijadikan parameter. Pembayaran dialokasikan ke kas wilayah tempat transaksi diselesaikan.
+
+Aturannya harus konsisten untuk pemain maupun NPC.
+
+Penentuan wilayah penerima biaya juga harus eksplisit. Untuk order book lokal, kita menggunakan wilayah pasar sebagai yurisdiksi transaksi.
+
+9. Regional Trade & Logistics
+
+Perdagangan antardaerah bukan teleportasi item.
+
+Kita menggunakan jaringan rute yang telah ditentukan dalam World Design v0.2.
+
+Alur perdagangan antardaerah
+
+Sumberjati
+
+Penjual dan stok GRAIN
+
+Shipping · Escrow/Transit · Tracking
+
+Mekarjaya
+
+Pabrik pengolah GRAIN → FOOD
+
+Puspasari
+
+FOOD dipasarkan kepada konsumen
+
+Untuk menjaga MVP tetap sederhana, pembelian dilakukan pada pasar tempat barang berada. Setelah pembelian selesai, barang menjadi milik pembeli di lokasi asal. Pemilik kemudian membuat shipment untuk memindahkan barang ke wilayah tujuan.
+
+Dengan cara ini, tanggung jawab settlement pasar dan tanggung jawab pengiriman tidak tercampur.
+
+Biaya pengiriman
+𝐶
+𝑠
+ℎ
+𝑖
+𝑝
+𝑝
+𝑖
+𝑛
+𝑔
+=
+𝐶
+𝑏
+𝑎
+𝑠
+𝑒
++
+𝑑
+×
+𝑞
+×
+𝑟
+×
+𝐹
+𝑟
+𝑜
+𝑎
+𝑑
+C
+shipping
+	​
+
+=C
+base
+	​
+
++d×q×r×F
+road
+	​
+
+
+Dengan:
+
+𝐶
+𝑏
+𝑎
+𝑠
+𝑒
+C
+base
+	​
+
+: biaya dasar rute.
+
+𝑑
+d: jarak simulasi.
+
+𝑞
+q: jumlah unit ekuivalen muatan.
+
+𝑟
+r: tarif pengiriman.
+
+𝐹
+𝑟
+𝑜
+𝑎
+𝑑
+F
+road
+	​
+
+: faktor kondisi infrastruktur.
+
+Perhitungan menggunakan fixed-point dan pembulatan eksplisit ke unit mata uang terkecil.
+
+Biaya pengiriman ditransfer kepada perusahaan logistik atau penyedia layanan transportasi NPC. Jika terdapat pungutan publik, penerimaannya masuk ke kas pemerintahan melalui jurnal terpisah atau baris jurnal yang jelas.
+
+Shipment perlu memiliki status:
+
+created → in_transit → delivered
+
+Dengan cabang cancelled, failed, atau returned sesuai aturan. Shipment tidak boleh diselesaikan dua kali.
+
+Perubahan infrastruktur
+
+Ketika pemerintah memperbaiki jalan, fungsi biaya atau durasi pengiriman berubah.
+
+Namun kondisi rute pada saat shipment dikonfirmasi harus disimpan sebagai bagian kontrak pengiriman. Perubahan jalan setelah barang berangkat tidak otomatis mengubah tarif yang telah dibayar.
+
+10. Government Finance — hubungan ekonomi dan pemerintahan
+
+Ini salah satu pembeda terbesar Project NUSA dari MMORPG konvensional.
+
+Pemerintahan tidak hanya mengatur reputasi atau memberikan buff. Pemerintah mengelola kas, mengadakan barang, membayar pekerja, dan membangun infrastruktur.
+
+Sumber kas pemerintah
+
+Sumber
+
+	
+
+Status MVP
+
+
+
+
+Biaya transaksi pasar
+
+	
+
+Aktif
+
+
+
+
+Alokasi awal kas wilayah
+
+	
+
+Aktif
+
+
+
+
+Bantuan dari kas tingkat atas atau cadangan
+
+	
+
+Terbatas, dicatat secara transparan
+
+
+
+
+Pajak penghasilan
+
+	
+
+Fase berikutnya
+
+
+
+
+Pajak laba perusahaan
+
+	
+
+Fase berikutnya
+
+
+
+
+Pajak properti
+
+	
+
+Fase berikutnya
+
+
+
+
+Penerimaan layanan publik
+
+	
+
+Sesuai kebutuhan gameplay
+
+Seluruh penerimaan dan belanja pemerintah harus bisa ditelusuri.
+
+Public Budget Model
+Plain text
+government_budgets
+├── id
+├── region_id
+├── fiscal_period_id
+├── allocated_minor
+├── committed_minor
+├── spent_minor
+├── status
+└── approved_at
+
+committed_minor menunjukkan anggaran yang sudah memiliki komitmen untuk proyek atau kewajiban tertentu. Ini berbeda dari uang yang benar-benar telah dibayarkan.
+
+Proyek yang disetujui tidak boleh otomatis menjadi selesai. Ia perlu melewati pengadaan, pembayaran, penyediaan material, dan tahapan konstruksi.
+
+Public Procurement
+
+Contoh pembangunan pasar desa:
+
+Pemerintah membuat proyek dengan plafon anggaran.
+
+Sistem memverifikasi saldo kas dan komitmen anggaran.
+
+Penyedia barang/jasa mengajukan penawaran.
+
+Kontrak diberikan sesuai mekanisme aturan yang transparan.
+
+Dana proyek dikunci sesuai jadwal kewajiban.
+
+Barang, pekerjaan, dan hasil pembangunan diverifikasi.
+
+Dana dicairkan sesuai progres.
+
+Infrastruktur atau kapasitas pasar meningkat setelah proyek selesai.
+
+Untuk mencegah konflik kepentingan, pejabat yang berwenang menyetujui kontrak tidak boleh sekaligus menjadi pihak yang secara bebas menyetujui pembayaran kepada bisnis yang dikendalikannya sendiri. Aturan rinci dapat dikembangkan dalam Governance Design.
+
+11. NPC Economy & Economic Simulation Tick
+
+Agar dunia tetap berjalan saat pemain sedang offline, kita perlu membentuk siklus ekonomi NPC yang konsisten dengan World Engine.
+
+A. Sektor NPC
+
+Dalam setiap wilayah terdapat tiga sektor ekonomi utama:
+
+Households: menyimpan pendapatan, memasok tenaga kerja, dan mengonsumsi barang.
+
+Businesses: membeli bahan baku, membayar upah, memproduksi barang, dan melakukan penjualan.
+
+Public Sector: membelanjakan anggaran untuk layanan dasar, proyek, dan pekerjaan publik.
+
+Semua sektor memiliki akun keuangan serta inventaris yang nyata dalam simulasi.
+
+B. Economic Tick Pipeline
+
+Satu tick ekonomi berjalan setiap enam jam waktu nyata, sesuai World Design v0.2.
+
+Urutan
+
+	
+
+Proses
+
+	
+
+Perubahan state
+
+
+
+
+1
+
+	
+
+Apply scheduled effects
+
+	
+
+Event, infrastruktur, ketersediaan sumber daya
+
+
+
+
+2
+
+	
+
+Allocate NPC employment
+
+	
+
+Alokasi pekerja dan kebutuhan tenaga kerja
+
+
+
+
+3
+
+	
+
+Pay NPC wages
+
+	
+
+Transfer dari bisnis ke rumah tangga
+
+
+
+
+4
+
+	
+
+Execute NPC production
+
+	
+
+Input berkurang, output bertambah
+
+
+
+
+5
+
+	
+
+Generate market orders
+
+	
+
+NPC membuat order sesuai stok dan anggaran
+
+
+
+
+6
+
+	
+
+Match and settle orders
+
+	
+
+Barang dan uang berpindah
+
+
+
+
+7
+
+	
+
+Process consumption
+
+	
+
+Kebutuhan rumah tangga dipenuhi dari barang yang tersedia
+
+
+
+
+8
+
+	
+
+Recalculate economic indicators
+
+	
+
+Harga, pekerjaan, daya beli, kesejahteraan
+
+
+
+
+9
+
+	
+
+Persist history
+
+	
+
+Snapshot indikator dan ekonomi
+
+
+
+
+10
+
+	
+
+Publish events
+
+	
+
+Perubahan pasar, kelangkaan, berita wilayah
+
+Penyelesaian shipment dan production job yang berbasis waktu nyata tetap diproses oleh scheduler terpisah. Economic tick membaca hasilnya hanya setelah transaksi penyelesaian tersebut berkomitmen.
+
+C. Aturan ekonomi NPC
+
+NPC tidak boleh mempunyai kemampuan membeli tanpa batas.
+
+Untuk rumah tangga:
+
+𝐵
+𝑢
+𝑑
+𝑔
+𝑒
+𝑡
+𝑘
+𝑜
+𝑛
+𝑠
+𝑢
+𝑚
+𝑠
+𝑖
+=
+min
+⁡
+(
+𝐶
+𝑎
+𝑠
+ℎ
+𝐴
+𝑣
+𝑎
+𝑖
+𝑙
+𝑎
+𝑏
+𝑙
+𝑒
+,
+  
+𝐷
+𝑒
+𝑠
+𝑖
+𝑟
+𝑒
+𝑑
+𝑆
+𝑝
+𝑒
+𝑛
+𝑑
+𝑖
+𝑛
+𝑔
+)
+Budget
+konsumsi
+	​
+
+=min(CashAvailable,DesiredSpending)
+
+Jika dana tidak cukup, order konsumsi diturunkan sesuai kemampuan bayar.
+
+Untuk perusahaan:
+
+𝑃
+𝑟
+𝑜
+𝑑
+𝑢
+𝑐
+𝑡
+𝑖
+𝑜
+𝑛
+𝐵
+𝑎
+𝑡
+𝑐
+ℎ
+≤
+min
+⁡
+(
+𝐶
+𝑎
+𝑝
+𝑎
+𝑐
+𝑖
+𝑡
+𝑦
+,
+  
+𝐴
+𝑓
+𝑓
+𝑜
+𝑟
+𝑑
+𝑎
+𝑏
+𝑙
+𝑒
+𝐼
+𝑛
+𝑝
+𝑢
+𝑡
+𝑠
+,
+  
+𝐴
+𝑣
+𝑎
+𝑖
+𝑙
+𝑎
+𝑏
+𝑙
+𝑒
+𝐿
+𝑎
+𝑏
+𝑜
+𝑟
+)
+ProductionBatch≤min(Capacity,AffordableInputs,AvailableLabor)
+
+Perusahaan juga harus mempertahankan cadangan kas operasional sesuai kebijakannya.
+
+Apabila keuangan rumah tangga memburuk, permintaan pasar akan melemah. Jika permintaan menurun, perusahaan dapat mengurangi produksi dan perekrutan. Ini dapat menurunkan pendapatan masyarakat lebih jauh.
+
+Kondisi tersebut merupakan konsekuensi yang masuk akal, tetapi kita tidak boleh membuat spiral ekonomi negatif yang tidak mungkin dipulihkan. Program pekerjaan publik, proyek pembangunan, dan intervensi NPC berbasis anggaran bisa menjadi instrumen pemulihan.
+
+D. Menjaga konsistensi aksi pemain dan tick
+
+Aksi pemain bisa berlangsung ketika simulation tick sedang dihitung. Karena itu, setiap perubahan terhadap stok atau saldo yang sama harus melalui transaksi terkontrol.
+
+Untuk MVP empat wilayah, kita dapat mempertahankan world tick berurutan dan database transaction dengan isolasi yang sesuai, disertai retry jika terjadi konflik serialisasi.
+
+Jika durasi tick mulai mengganggu aktivitas pemain, desain selanjutnya adalah menghitung delta dari snapshot terversi, kemudian memvalidasi perubahan state saat commit. Jangan sekadar menghitung dari snapshot lama lalu menimpa transaksi pemain yang terjadi setelah snapshot diambil.
+
+12. Economic Balancing & Inflation Control
+
+Karena tidak ada reset ekonomi musiman, balancing harus dipandang sebagai sistem operasional jangka panjang.
+
+Saya menyarankan dashboard internal yang memantau:
+
+Indikator
+
+	
+
+Tujuan
+
+
+
+
+Total Money Supply
+
+	
+
+Mengetahui perubahan jumlah uang beredar
+
+
+
+
+Currency Velocity
+
+	
+
+Memperkirakan intensitas perpindahan uang
+
+
+
+
+Consumer Price Index
+
+	
+
+Melacak perubahan biaya keranjang kebutuhan
+
+
+
+
+Employment Rate
+
+	
+
+Mengukur aktivitas tenaga kerja
+
+
+
+
+Production Volume
+
+	
+
+Mengukur output barang per wilayah
+
+
+
+
+Trade Volume
+
+	
+
+Mengukur transaksi pemain dan NPC
+
+
+
+
+Inventory Turnover
+
+	
+
+Melihat barang yang stagnan atau langka
+
+
+
+
+Wealth Concentration
+
+	
+
+Mendeteksi konsentrasi aset dan saldo
+
+
+
+
+NPC Liquidity
+
+	
+
+Mengetahui kemampuan sektor NPC melanjutkan aktivitas
+
+
+
+
+Public Treasury Health
+
+	
+
+Memantau likuiditas dan komitmen anggaran
+
+A. Money Supply Calculation
+
+Untuk mata uang NUS:
+
+𝑀
+=
+∑
+𝐵
+𝑎
+𝑙
+𝑎
+𝑛
+𝑐
+𝑒
+𝑠
+𝑝
+𝑒
+𝑛
+𝑑
+𝑎
+𝑏
+𝑙
+𝑒
++
+∑
+𝐵
+𝑎
+𝑙
+𝑎
+𝑛
+𝑐
+𝑒
+𝑒
+𝑠
+𝑐
+𝑟
+𝑜
+𝑤
+M=∑Balance
+spendable
+	​
+
++∑Balance
+escrow
+	​
+
+
+Akun penerbitan uang tidak dihitung. Akun uang yang sudah dibakar juga dikecualikan. Kas pemerintah dan cadangan sistem yang masih aktif harus diperhitungkan sebagai bagian total stok uang yang belum dibakar, meskipun tidak semuanya langsung tersedia untuk belanja pemain.
+
+Dengan begitu, money_supply_total tidak tiba-tiba turun hanya karena pemain mengunci dana dalam market order.
+
+B. CPI dan indeks harga
+
+Harga referensi pasar dapat dihitung dari transaksi yang valid, kemudian digabungkan menjadi indeks tertimbang.
+
+𝐶
+𝑃
+𝐼
+𝑡
+=
+100
+∑
+𝑐
+=
+1
+𝑛
+𝑤
+𝑐
+𝑃
+𝑐
+,
+𝑡
+𝑃
+𝑐
+,
+𝑏
+𝑎
+𝑠
+𝑒
+CPI
+t
+	​
+
+=100
+c=1
+∑
+n
+	​
+
+w
+c
+	​
+
+P
+c,base
+	​
+
+P
+c,t
+	​
+
+	​
+
+
+Dengan 
+𝑤
+𝑐
+w
+c
+	​
+
+ adalah bobot konsumsi tetap dan jumlah bobot seluruh komoditas sama dengan satu.
+
+Untuk MVP, CPI berbasis FOOD dan VEGETABLE bisa menjadi versi awal. Namun harga yang tidak pernah diperdagangkan harus ditangani secara eksplisit, misalnya mempertahankan referensi sebelumnya dengan status stale, bukan menganggap harga nol.
+
+C. Instrumen stabilisasi
+
+Permasalahan
+
+	
+
+Respons simulasi
+
+
+
+
+Harga pangan meningkat
+
+	
+
+Produksi dan impor antardaerah menjadi lebih menarik
+
+
+
+
+Stok terlalu banyak
+
+	
+
+Harga turun, perusahaan mengurangi produksi
+
+
+
+
+Konsumsi melemah
+
+	
+
+Program ekonomi atau pekerjaan publik jika anggaran tersedia
+
+
+
+
+Uang beredar terlalu cepat naik
+
+	
+
+Evaluasi sumber penerbitan, reward, dan subsidi
+
+
+
+
+Monopoli komoditas
+
+	
+
+Batas kapasitas, biaya penyimpanan, persaingan NPC yang memiliki sumber daya nyata
+
+
+
+
+Pasar kekurangan likuiditas
+
+	
+
+Order NPC terbatas dengan harga dan dana yang dapat diaudit
+
+Saya tidak menyarankan sistem diam-diam mengubah uang atau inventaris milik pemain setiap kali harga bergerak ekstrem.
+
+Intervensi harus menggunakan aturan ekonomi yang jelas serta tercatat, termasuk bila administrator mengaktifkan langkah stabilisasi sementara.
+
+13. Technical Database Design — PostgreSQL
+
+Saya menyarankan schema khusus bernama economy yang menggunakan tabel world.worlds dan world.regions dari GDD v0.2.
+
+Entity Relationship Model
+
+Economic Domain Relationships
+
+Economic Actors
+
+Player · Business · NPC · Government · System
+
+Money Accounts
+
+Balance, escrow, reserve
+
+Inventories
+
+Barang, lokasi, reservasi
+
+Ledger Journals
+
+Ledger Entries
+
+Market Orders
+
+Trades
+
+Production Jobs
+
+Shipments
+
+Kita menggunakan economic_actors agar wallet perusahaan, pemain, NPC, dan pemerintahan tidak memerlukan struktur tabel keuangan yang berbeda-beda.
+
+A. SQL Migration — Economy Core
+
+Berikut migration awal yang bisa dijadikan fondasi implementasi.
+
+SQL
+
+CREATE SCHEMA IF NOT EXISTS economy;
+
+-- Identitas pelaku ekonomi
+CREATE TABLE economy.actors (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    world_id UUID NOT NULL REFERENCES world.worlds(id),
+    actor_type TEXT NOT NULL CHECK (
+        actor_type IN (
+            'player', 'company', 'npc_household',
+            'npc_business', 'government', 'system'
+        )
+    ),
+    source_key TEXT NOT NULL,
+    home_region_id UUID REFERENCES world.regions(id),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (world_id, actor_type, source_key)
+);
+
+-- Wallet, treasury, reserve, escrow
+CREATE TABLE economy.money_accounts (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    actor_id UUID NOT NULL REFERENCES economy.actors(id),
+    account_key TEXT NOT NULL,
+    account_role TEXT NOT NULL CHECK (
+        account_role IN (
+            'main', 'government', 'reserve',
+            'escrow', 'issuance_control'
+        )
+    ),
+    balance_minor BIGINT NOT NULL DEFAULT 0,
+    CHECK (
+        balance_minor >= 0
+        OR account_role = 'issuance_control'
+    ),
+    UNIQUE (actor_id, account_key)
+);
+
+-- Jurnal transaksi
+CREATE TABLE economy.ledger_journals (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    world_id UUID NOT NULL REFERENCES world.worlds(id),
+    request_key TEXT NOT NULL,
+    journal_type TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'draft'
+        CHECK (status IN ('draft', 'posted')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    posted_at TIMESTAMPTZ,
+    UNIQUE (world_id, request_key)
+);
+
+-- Entri debit/kredit sebagai perubahan saldo
+CREATE TABLE economy.ledger_entries (
+    journal_id UUID NOT NULL
+        REFERENCES economy.ledger_journals(id),
+    line_no SMALLINT NOT NULL,
+    account_id UUID NOT NULL
+        REFERENCES economy.money_accounts(id),
+    delta_minor BIGINT NOT NULL
+        CHECK (delta_minor <> 0),
+    PRIMARY KEY (journal_id, line_no)
+);
+
+-- Master komoditas
+CREATE TABLE economy.commodities (
+    code TEXT PRIMARY KEY,
+    category TEXT NOT NULL,
+    unit_code TEXT NOT NULL DEFAULT 'unit',
+    is_tradable BOOLEAN NOT NULL DEFAULT true,
+    base_price_minor BIGINT NOT NULL
+        CHECK (base_price_minor > 0)
+);
+
+-- Ringkasan stok pemilik pada suatu wilayah
+CREATE TABLE economy.inventory_balances (
+    actor_id UUID NOT NULL REFERENCES economy.actors(id),
+    region_id UUID NOT NULL REFERENCES world.regions(id),
+    commodity_code TEXT NOT NULL
+        REFERENCES economy.commodities(code),
+    available_qty BIGINT NOT NULL DEFAULT 0
+        CHECK (available_qty >= 0),
+    reserved_qty BIGINT NOT NULL DEFAULT 0
+        CHECK (reserved_qty >= 0),
+    in_transit_qty BIGINT NOT NULL DEFAULT 0
+        CHECK (in_transit_qty >= 0),
+    PRIMARY KEY (
+        actor_id, region_id, commodity_code
+    )
+);
+
+-- Order pasar
+CREATE TABLE economy.market_orders (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    actor_id UUID NOT NULL REFERENCES economy.actors(id),
+    region_id UUID NOT NULL REFERENCES world.regions(id),
+    commodity_code TEXT NOT NULL
+        REFERENCES economy.commodities(code),
+    side TEXT NOT NULL CHECK (side IN ('buy', 'sell')),
+    limit_price_minor BIGINT NOT NULL
+        CHECK (limit_price_minor > 0),
+    quantity BIGINT NOT NULL CHECK (quantity > 0),
+    remaining_qty BIGINT NOT NULL
+        CHECK (remaining_qty >= 0),
+    status TEXT NOT NULL DEFAULT 'open'
+        CHECK (status IN (
+            'open', 'partial', 'filled',
+            'cancelled', 'expired'
+        )),
+    escrow_account_id UUID
+        REFERENCES economy.money_accounts(id),
+    created_seq BIGINT GENERATED ALWAYS AS IDENTITY,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (remaining_qty <= quantity),
+    CHECK (
+        (side = 'buy' AND escrow_account_id IS NOT NULL)
+        OR (side = 'sell' AND escrow_account_id IS NULL)
+    )
+);
+
+CREATE INDEX idx_market_buy
+ON economy.market_orders (
+    region_id, commodity_code,
+    limit_price_minor DESC, created_seq
+)
+WHERE side = 'buy'
+AND status IN ('open', 'partial');
+
+CREATE INDEX idx_market_sell
+ON economy.market_orders (
+    region_id, commodity_code,
+    limit_price_minor ASC, created_seq
+)
+WHERE side = 'sell'
+AND status IN ('open', 'partial');
+
+
+Kode di atas adalah migration fondasi, belum migration produksi yang lengkap.
+
+Yang masih wajib ditambahkan sebelum digunakan adalah mekanisme posting jurnal atomik, penolakan perubahan jurnal setelah posted, audit inventaris, referential integrity antar-world, tabel trade, produksi, shipment, serta pembatasan hak akses database.
+
+Hal terpenting: jumlah ledger_entries.delta_minor pada satu jurnal harus nol sebelum perubahan balance dijalankan. Pemeriksaan tersebut sebaiknya ditegakkan oleh database melalui fungsi posting dan trigger yang sesuai, bukan hanya melalui validasi frontend.
+
+B. Tabel lanjutan
+
+Tabel
+
+	
+
+Fungsi
+
+
+
+
+economy.inventory_movements
+
+	
+
+Audit perubahan stok per kejadian
+
+
+
+
+economy.inventory_reservations
+
+	
+
+Menghubungkan stok reserved dengan order/job
+
+
+
+
+economy.trades
+
+	
+
+Histori transaksi order book
+
+
+
+
+economy.recipes
+
+	
+
+Master resep produksi
+
+
+
+
+economy.recipe_inputs
+
+	
+
+Kebutuhan bahan dan resource
+
+
+
+
+economy.recipe_outputs
+
+	
+
+Hasil produksi
+
+
+
+
+economy.production_jobs
+
+	
+
+Proses produksi terjadwal
+
+
+
+
+economy.businesses
+
+	
+
+Perusahaan, kepemilikan, dan fasilitas
+
+
+
+
+economy.employment_contracts
+
+	
+
+Pemberi kerja, pekerja, gaji, kontrak
+
+
+
+
+economy.shipments
+
+	
+
+Transfer barang antardaerah
+
+
+
+
+economy.npc_economic_policies
+
+	
+
+Konfigurasi perilaku ekonomi NPC
+
+
+
+
+economy.market_price_history
+
+	
+
+Histori harga dan volume
+
+
+
+
+economy.economic_snapshots
+
+	
+
+Metrik makro per wilayah dan tick
+
+Untuk employment_contracts, referensi karakter harus diarahkan pada tabel karakter yang telah didefinisikan dalam modul Character, bukan menggunakan identitas login Supabase secara langsung.
+
+14. Economic Transaction Engine — Go
+
+Saya merekomendasikan struktur domain berikut.
+
+Plain text
+internal/
+└── economy/
+    ├── domain/
+    │   ├── actor.go
+    │   ├── money.go
+    │   ├── commodity.go
+    │   ├── inventory.go
+    │   └── business.go
+    ├── ledger/
+    │   ├── service.go
+    │   ├── posting.go
+    │   └── repository.go
+    ├── market/
+    │   ├── order.go
+    │   ├── matcher.go
+    │   ├── settlement.go
+    │   └── service.go
+    ├── production/
+    │   ├── recipe.go
+    │   ├── scheduler.go
+    │   └── completion.go
+    ├── employment/
+    ├── business/
+    ├── logistics/
+    ├── npc/
+    │   ├── households.go
+    │   ├── producers.go
+    │   └── policies.go
+    ├── fiscal/
+    └── simulation/
+        ├── economic_tick.go
+        ├── indicators.go
+        └── balancing.go
+A. Money Service
+
+Semua perpindahan uang harus melewati satu service internal, misalnya:
+
+Go
+Transfer(ctx, request)
+Mint(ctx, request)
+Burn(ctx, request)
+GetBalance(ctx, accountID)
+GetLedger(ctx, accountID)
+
+Service Transfer wajib memeriksa bahwa:
+
+Seluruh akun berada dalam world dan currency yang sama.
+
+Sumber mempunyai saldo cukup.
+
+Pemilik mempunyai izin untuk melakukan transfer.
+
+Transaksi mempunyai idempotency key unik.
+
+Jurnal seimbang dan dapat diposting secara atomik.
+
+Akun kontrol moneter hanya dapat digunakan oleh proses sistem yang berwenang.
+
+Jangan membuat endpoint publik yang mengizinkan pemain memanggil Mint atau Burn.
+
+B. Market Matching Service
+
+Pseudocode untuk satu proses pencocokan:
+
+Go
+
+func (s *MarketService) MatchBook(
+    ctx context.Context,
+    regionID uuid.UUID,
+    commodity string,
+) error {
+    return s.db.WithTx(ctx, func(tx Tx) error {
+        // Serialize matching untuk satu order book.
+        if err := tx.LockOrderBook(
+            ctx, regionID, commodity,
+        ); err != nil {
+            return err
+        }
+
+        buy, err := tx.GetBestBuyForUpdate(
+            ctx, regionID, commodity,
+        )
+        if err != nil { return err }
+
+        sell, err := tx.GetBestSellForUpdate(
+            ctx, regionID, commodity,
+        )
+        if err != nil { return err }
+
+        if buy == nil || sell == nil {
+            return nil
+        }
+
+        if buy.LimitPrice < sell.LimitPrice {
+            return nil
+        }
+
+        qty := min(
+            buy.RemainingQty,
+            sell.RemainingQty,
+        )
+
+        // Harga ditentukan oleh resting order.
+        price := determineExecutionPrice(buy, sell)
+
+        gross := checkedMultiply(qty, price)
+        fee := calculateMarketFee(gross)
+
+        // Satu settlement atomik:
+        // buyer escrow -> seller + treasury
+        // seller reserved stock -> buyer available
+        // update remaining qty
+        // create trade history and outbox event
+        return tx.SettleTrade(
+            ctx, buy, sell, qty, gross, fee,
+        )
+    })
+}
+
+
+Pseudocode ini hanya memproses satu pasangan order. Worker atau handler dapat mengulang matching sampai tidak ada order yang cocok, dengan batas pekerjaan per proses.
+
+Operasi checkedMultiply() harus menolak overflow. Pembulatan biaya pasar menggunakan integer arithmetic dengan aturan tetap.
+
+Untuk mencegah race condition, gunakan satu penguncian transaksi per (world, region, commodity) saat matching, kemudian kunci saldo dan inventaris dalam urutan konsisten.
+
+PostgreSQL mendukung row locking dengan FOR UPDATE. Opsi SKIP LOCKED cocok untuk antrean pekerjaan, tetapi tidak tepat digunakan sebagai pengganti ketertiban order book karena dapat melewati order yang seharusnya mendapat prioritas lebih dahulu. 
+PostgreSQL
+
+C. Security & Supabase
+
+Game Engine Go menjadi sumber otoritas seluruh perubahan ekonomi.
+
+Supabase Auth dapat menangani identitas, tetapi frontend tidak boleh menulis langsung ke ledger, wallet, market settlement, atau inventory.
+
+Supabase juga mengingatkan agar secret/service-role key tidak pernah diekspos ke frontend karena dapat melewati perlindungan RLS. 
+Supabase Docs
++1
+
+Idealnya tabel ekonomi kritis berada pada schema yang tidak diekspos melalui Data API publik dan menggunakan peran database dengan hak akses minimum.
+
+15. API Contract — Economy v1
+Player Economy
+
+Method
+
+	
+
+Endpoint
+
+	
+
+Fungsi
+
+
+
+
+GET
+
+	
+
+/v1/economy/wallet
+
+	
+
+Saldo pemain
+
+
+
+
+GET
+
+	
+
+/v1/economy/transactions
+
+	
+
+Histori transaksi
+
+
+
+
+GET
+
+	
+
+/v1/economy/inventory
+
+	
+
+Inventory dan stok reserved
+
+
+
+
+POST
+
+	
+
+/v1/economy/transfers
+
+	
+
+Transfer uang sesuai aturan
+
+
+
+
+GET
+
+	
+
+/v1/economy/jobs
+
+	
+
+Daftar pekerjaan tersedia
+
+
+
+
+POST
+
+	
+
+/v1/economy/jobs/{id}/accept
+
+	
+
+Menerima pekerjaan
+
+Production & Business
+
+Method
+
+	
+
+Endpoint
+
+	
+
+Fungsi
+
+
+
+
+GET
+
+	
+
+/v1/economy/recipes
+
+	
+
+Daftar resep yang tersedia
+
+
+
+
+POST
+
+	
+
+/v1/economy/production-jobs
+
+	
+
+Memulai produksi
+
+
+
+
+GET
+
+	
+
+/v1/economy/production-jobs/{id}
+
+	
+
+Status produksi
+
+
+
+
+GET
+
+	
+
+/v1/economy/businesses/{id}
+
+	
+
+Informasi perusahaan
+
+
+
+
+POST
+
+	
+
+/v1/economy/businesses
+
+	
+
+Mendaftarkan bisnis
+
+
+
+
+GET
+
+	
+
+/v1/economy/businesses/{id}/financials
+
+	
+
+Laporan keuangan bisnis
+
+Market & Logistics
+
+Method
+
+	
+
+Endpoint
+
+	
+
+Fungsi
+
+
+
+
+GET
+
+	
+
+/v1/markets/{regionId}/orderbook
+
+	
+
+Daftar order
+
+
+
+
+GET
+
+	
+
+/v1/markets/{regionId}/prices
+
+	
+
+Harga pasar
+
+
+
+
+POST
+
+	
+
+/v1/markets/{regionId}/orders
+
+	
+
+Membuat order
+
+
+
+
+DELETE
+
+	
+
+/v1/markets/orders/{id}
+
+	
+
+Meminta pembatalan sisa order
+
+
+
+
+GET
+
+	
+
+/v1/markets/orders/{id}
+
+	
+
+Status order
+
+
+
+
+POST
+
+	
+
+/v1/economy/shipments
+
+	
+
+Membuat pengiriman
+
+
+
+
+GET
+
+	
+
+/v1/economy/shipments/{id}
+
+	
+
+Melihat status pengiriman
+
+Setiap command mutasi harus memiliki identitas request yang stabil untuk idempotency, validasi kepemilikan, serta audit log.
+
+Contoh Place Sell Order
+JSON
+
+{
+  "region_id": "uuid-of-puspasari",
+  "commodity_code": "FOOD",
+  "side": "sell",
+  "quantity": 10,
+  "limit_price_minor": 120
+}
+
+
+Contoh respons:
+
+JSON
+
+{
+  "order_id": "generated-uuid",
+  "status": "open",
+  "quantity": 10,
+  "remaining_quantity": 10,
+  "reserved_quantity": 10,
+  "limit_price_minor": 120
+}
+
+
+Jika order langsung cocok dengan pembeli lain, respons dapat menunjukkan partial atau filled beserta sisa jumlahnya.
+
+Nama dan deskripsi komoditas tidak harus dikirim sebagai teks bahasa Indonesia. Client dapat menerjemahkannya berdasarkan commodity_code dan locale pengguna.
+
+16. Economic Simulation Testing
+
+Sistem ekonomi tidak layak digunakan dalam closed alpha sebelum lolos pengujian transaksi dan simulasi berikut.
+
+Test ID
+
+	
+
+Skenario
+
+	
+
+Expected Result
+
+
+
+
+ECO-001
+
+	
+
+Transfer uang biasa
+
+	
+
+Total uang tetap, dua akun berubah secara benar
+
+
+
+
+ECO-002
+
+	
+
+100 transfer bersamaan dari saldo terbatas
+
+	
+
+Tidak ada overdraft atau double-spending
+
+
+
+
+ECO-003
+
+	
+
+Beli item dengan saldo tidak cukup
+
+	
+
+Order ditolak tanpa reservasi parsial yang tertinggal
+
+
+
+
+ECO-004
+
+	
+
+Dua pembeli membeli stok terakhir
+
+	
+
+Hanya stok yang tersedia yang dapat terjual
+
+
+
+
+ECO-005
+
+	
+
+Partial fill kemudian cancel
+
+	
+
+Dana atau stok tersisa dilepaskan tepat sekali
+
+
+
+
+ECO-006
+
+	
+
+Worker crash ketika settlement
+
+	
+
+Tidak ada trade atau reward ganda
+
+
+
+
+ECO-007
+
+	
+
+Produksi dengan bahan kurang
+
+	
+
+Produksi gagal tanpa menghasilkan output
+
+
+
+
+ECO-008
+
+	
+
+NPC tidak memiliki kas untuk upah
+
+	
+
+Perusahaan tidak menciptakan gaji secara otomatis
+
+
+
+
+ECO-009
+
+	
+
+Shipment tiba dua kali karena retry
+
+	
+
+Inventory hanya bertambah satu kali
+
+
+
+
+ECO-010
+
+	
+
+Event gagal panen
+
+	
+
+Output turun dan pasar merespons sesuai keadaan
+
+
+
+
+ECO-011
+
+	
+
+Pajak/biaya pasar
+
+	
+
+Kas pemerintah bertambah, ledger tetap seimbang
+
+
+
+
+ECO-012
+
+	
+
+Pengujian 120 economic ticks
+
+	
+
+Tidak ada stok/saldo negatif dan seluruh perubahan punya sumber
+
+
+
+
+ECO-013
+
+	
+
+Percobaan akses ekonomi world lain
+
+	
+
+Ditolak
+
+
+
+
+ECO-014
+
+	
+
+Percobaan mengubah ledger dari frontend
+
+	
+
+Ditolak
+
+
+
+
+ECO-015
+
+	
+
+Replay simulasi deterministik
+
+	
+
+Hasil state identik untuk input dan aturan yang sama
+
+Pengujian ekonomi sebaiknya memakai property-based testing untuk invariant yang melibatkan banyak kombinasi transaksi, bukan hanya contoh nominal yang sudah diketahui.
+
+Admin Economic Inspector
+
+Saya merekomendasikan fitur internal berikut sejak awal:
+
+Economic Inspector — Admin
+
+Money Supply
+
+Saldo dan penerbitan uang
+
+Ledger Audit
+
+Jurnal tidak seimbang
+
+Market Monitor
+
+Harga, order, volume
+
+Production Monitor
+
+Input, output, kapasitas
+
+NPC Economy
+
+Kas, pekerjaan, konsumsi
+
+Fiscal Monitor
+
+Kas dan belanja wilayah
+
+Perubahan oleh admin yang memengaruhi uang atau inventaris harus membutuhkan alasan dan menghasilkan audit event. Tidak boleh ada fitur edit balance langsung tanpa histori.
+
+17. MVP Economic Development Roadmap
+Implementation Milestones
+
+0/7
+
+E01 — Monetary Foundation
+
+Actors, wallet, double-entry ledger, posting atomik, idempotency, money supply.
+
+E02 — Commodity & Inventory
+
+Master komoditas, inventory balances, reservasi dan inventory movement.
+
+E03 — Work & Production
+
+Daily work, recipe engine, production jobs, wages dan worker.
+
+E04 — Regional Marketplace
+
+Limit orders, escrow, order matching, settlement dan histori.
+
+E05 — NPC Economy
+
+NPC households, NPC businesses, production-consumption cycle, economic ticks.
+
+E06 — Logistics & Public Finance
+
+Pengiriman barang, kas pemerintahan, biaya pasar dan proyek dasar.
+
+E07 — Balancing & Administration
+
+Dashboard ekonomi, replay, stress testing, metrik dan audit.
+
+Checklist perencanaan lokal. Belum mewakili status repository atau progres coding.
+Definition of Done untuk Economic MVP
+
+Ekonomi dianggap siap masuk closed alpha ketika:
+
+Pemain dapat memperoleh penghasilan, membeli barang, memproduksi, berdagang, dan mengirim barang melalui mekanisme yang valid.
+
+Pemain dan perusahaan mempunyai akun keuangan yang terpisah.
+
+Perusahaan NPC berproduksi, membayar upah, menjual barang, dan dapat mengalami kerugian tanpa menciptakan uang dari ketiadaan.
+
+Empat wilayah mempunyai kondisi pasar yang berbeda dan dapat saling memasok barang.
+
+Pajak/biaya transaksi masuk ke kas yang benar dan dapat digunakan dalam sistem pembangunan.
+
+Ekonomi mampu berjalan selama ratusan tick tanpa pelanggaran invariant.
+
+Semua transaksi keuangan dan mutasi inventaris memiliki jejak audit.
+
+Sistem dapat pulih dari restart, retry, dan transaksi konkurensi tanpa duplikasi aset.
+
+18. Kontribusi Economic System terhadap keseluruhan MMORPG
+
+Setelah seluruh modul ekonomi terhubung, Project NUSA akan menghasilkan gameplay yang lebih kaya daripada masing-masing fitur secara terpisah.
+
+Contohnya:
+
+Pemain A — Petani di Sumberjati
+
+Memproduksi GRAIN, mempekerjakan penduduk, dan memperoleh pendapatan dari penjualan bahan baku.
+
+Pemain B — Pengusaha di Mekarjaya
+
+Membeli GRAIN dari pemain A, mengolahnya menjadi FOOD, dan menjualnya ke pasar Puspasari.
+
+Pemain C — Pengusaha Logistik
+
+Mendapat penghasilan dari pengiriman barang antara Sumberjati, Mekarjaya, dan Puspasari.
+
+Pemain D — Kepala Desa
+
+Menggunakan kas desa untuk proyek infrastruktur. Jalan yang lebih baik menurunkan biaya logistik dan membantu aktivitas ketiga pemain tadi.
+
+Keempat pemain tersebut memiliki tujuan berbeda, tetapi tindakan mereka memengaruhi kondisi ekonomi yang sama. Tidak ada kebutuhan untuk memaksakan satu alur misi utama.
+
+19. Keputusan teknis final Economic v0.3
+
+Area
+
+	
+
+Keputusan
+
+
+
+
+Currency
+
+	
+
+Satu mata uang virtual NUS
+
+
+
+
+Monetary integrity
+
+	
+
+Double-entry ledger dan transaksi atomik
+
+
+
+
+Inventory
+
+	
+
+Available, reserved, in-transit dengan audit movement
+
+
+
+
+Market
+
+	
+
+Regional limit order book dan price-time priority
+
+
+
+
+Production
+
+	
+
+Recipe-based, bounded resources
+
+
+
+
+Employment
+
+	
+
+Kontrak dan payroll berbasis akun nyata
+
+
+
+
+NPC Economy
+
+	
+
+Aggregate households + NPC businesses
+
+
+
+
+Simulation
+
+	
+
+Economic tick setiap 6 jam nyata
+
+
+
+
+Pricing
+
+	
+
+Player order prices + referensi pasar
+
+
+
+
+Logistics
+
+	
+
+Region graph dan shipment terjadwal
+
+
+
+
+Public Finance
+
+	
+
+Government treasury + traceable expenditure
+
+
+
+
+Backend
+
+	
+
+Go modular monolith
+
+
+
+
+Database
+
+	
+
+PostgreSQL/Supabase
+
+
+
+
+Economy persistence
+
+	
+
+Tanpa reset musiman
+
+
+
+
+Real money withdrawal
+
+	
+
+Tidak tersedia
+
+Dengan Economic Design v0.3, Project NUSA sekarang mempunyai tiga fondasi yang saling konsisten:
+
+GDD v0.1: visi, karakter, karier, masyarakat, dan pemerintahan.
+
+GDD v0.2: world engine, hierarki wilayah, populasi NPC, sumber daya, dan simulation ticks.
+
+GDD v0.3: uang, barang, pekerjaan, perusahaan, pasar, perdagangan, dan ekonomi publik.
+
+Tahap desain berikutnya yang paling menentukan identitas game adalah Political & Governance System Design v0.4. Di sana sistem ekonomi akan bertemu mekanisme pemerintahan desa, kecamatan, kabupaten/kota, dan provinsi: siapa yang bisa menjabat, bagaimana kewenangan diberikan, bagaimana warga berpartisipasi, serta bagaimana kebijakan dan belanja publik memengaruhi kondisi dunia.
+
+Namun dari sisi urutan implementasi, saya akan tetap memulai coding pada E01 Monetary Foundation dan E02 Commodity & Inventory, karena dua modul tersebut adalah prasyarat teknis bagi pekerjaan, perdagangan, perusahaan, maupun pemerintahan.

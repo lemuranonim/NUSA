@@ -1,0 +1,2955 @@
+Game Design Document v0.5 — Social & Community System Design
+
+Technical Design Specification
+Multiplayer Social Simulation
+
+Fokus: Social Relationships · RT/RW Communities · Organizations · Cooperatives · Reputation · Community Events · Communication · NPC Social Simulation
+
+1. Visi Social & Community System
+
+Pada GDD v0.1–v0.4, kita telah membangun fondasi karakter, dunia, ekonomi, dan pemerintahan. Sekarang kita masuk ke sistem yang membuat semua itu terasa seperti kehidupan masyarakat yang sesungguhnya.
+
+Saya mengusulkan Living Society Framework, sebuah sistem yang memungkinkan setiap pemain mempunyai identitas sosial, membentuk hubungan, berorganisasi, membangun kepercayaan, serta menciptakan pengaruh terhadap perkembangan wilayah.
+
+NUSA Living Society Ecosystem
+
+Individual Character
+
+Profesi · Identitas · Relasi · Reputasi
+
+Lingkungan
+
+RT/RW, warga, kegiatan lokal
+
+Organisasi
+
+Komunitas, koperasi, asosiasi
+
+Ekonomi
+
+Kerja sama, perdagangan, modal
+
+Pemerintahan
+
+Aspirasi, pembangunan, kebijakan
+
+Living World
+
+Kesejahteraan · Partisipasi · Kepercayaan · Perkembangan Sosial
+
+Lima prinsip utama
+
+Prinsip
+
+	
+
+Implementasi
+
+
+
+
+Social Identity
+
+	
+
+Setiap pemain memiliki identitas dan riwayat sosial.
+
+
+
+
+Community Belonging
+
+	
+
+Domisili memberi pemain komunitas lokal, bukan kewajiban ikut organisasi tertentu.
+
+
+
+
+Collective Progress
+
+	
+
+Pembangunan dan kegiatan bersama membutuhkan kontribusi yang nyata.
+
+
+
+
+Trust & Accountability
+
+	
+
+Reputasi berasal dari tindakan terverifikasi, bukan hanya popularitas.
+
+
+
+
+Social Consequences
+
+	
+
+Kerja sama dan konflik kepentingan dapat memengaruhi ekonomi serta kebijakan wilayah.
+
+Keputusan utama: karakter tetap bisa menikmati Project NUSA tanpa harus menjadi pengurus organisasi atau aktif dalam politik. Sistem sosial memberikan lebih banyak pilihan dan kesempatan, bukan menjadi kewajiban yang menghambat seluruh gameplay.
+
+2. Social Identity & Relationship System
+
+Project NUSA memerlukan pemisahan antara identitas akun, karakter, dan peran sosial.
+
+Identitas karakter
+Arga Pratama
+
+Level 8 · Desa Sumberjati · Petani & Pedagang
+
+Anggota Koperasi
+Relawan Desa
+
+Relasi
+
+24
+
+Reputasi Sosial
+
+72
+
+Kontribusi
+
+1.450
+Contoh kartu sosial karakter. Seluruh data bersifat fiktif.
+Tiga kategori identitas
+
+Identitas
+
+	
+
+Sumber data
+
+	
+
+Fungsi
+
+
+
+
+Account Identity
+
+	
+
+Supabase Auth
+
+	
+
+Login dan keamanan akun
+
+
+
+
+Character Identity
+
+	
+
+Character Engine
+
+	
+
+Nama karakter, domisili, karier
+
+
+
+
+Social Identity
+
+	
+
+Social Engine
+
+	
+
+Relasi, komunitas, organisasi, reputasi
+
+Satu akun memiliki satu karakter aktif dalam satu world pada MVP. Ini menyederhanakan aturan domisili, organisasi, reputasi, serta pemilihan.
+
+Nama karakter tidak harus sama dengan nama asli pemain. Sistem juga tidak perlu meminta NIK, nomor KK, alamat rumah, atau dokumen pemerintahan nyata.
+
+Social graph
+
+Saya mengusulkan empat hubungan antarkarakter:
+
+Hubungan
+
+	
+
+Mekanisme
+
+
+
+
+Follow
+
+	
+
+Mengikuti aktivitas publik karakter lain
+
+
+
+
+Friendship
+
+	
+
+Pertemanan dua arah setelah disetujui
+
+
+
+
+Professional Connection
+
+	
+
+Relasi melalui pekerjaan atau organisasi
+
+
+
+
+Block
+
+	
+
+Membatasi interaksi langsung dan akses konten tertentu
+
+Hubungan profesional dapat dibentuk dari aktivitas yang sudah tercatat, misalnya bekerja pada perusahaan yang sama. Hubungan itu tidak otomatis menjadikan keduanya teman.
+
+Sementara itu, blocking harus diprioritaskan ketika menentukan izin mengirim pesan langsung, mengundang anggota, dan melakukan mention.
+
+Contoh manfaat hubungan sosial
+
+Dua pemain yang saling mengenal dapat mendirikan koperasi, menjalankan proyek, membentuk asosiasi profesi, atau bekerja sama dalam distribusi barang.
+
+Namun jumlah teman tidak boleh langsung menjadi bonus hasil panen, suara politik, atau uang gratis. Nilai hubungan sosial harus muncul terutama dari peluang berkolaborasi.
+
+3. Neighborhood System — masyarakat RT/RW
+
+Ini salah satu elemen pembeda utama Project NUSA.
+
+Struktur RT/RW bisa memberikan pengalaman komunitas lokal yang lebih dekat dibandingkan organisasi MMORPG konvensional seperti guild atau faction.
+
+Hirarki komunitas
+
+Desa Sumberjati
+
+2.500 penduduk NPC + karakter pemain berdomisili
+
+RW 001
+
+RT 001 · RT 002
+
+RW 002
+
+RT 003 · RT 004
+
+Struktur percontohan untuk gameplay. Jumlah RW/RT dapat berbeda pada setiap wilayah.
+
+Pada MVP, RT/RW adalah unit komunitas dan lokasi sosial, bukan wilayah ekonomi independen.
+
+Artinya, RT tidak mempunyai pasar, currency, atau simulation tick tersendiri. Aktivitas ekonominya tetap menjadi bagian dari desa/kelurahan.
+
+Fitur lingkungan
+
+Fitur
+
+	
+
+Gameplay
+
+
+
+
+Neighborhood Feed
+
+	
+
+Kegiatan, berita, diskusi warga
+
+
+
+
+Community Projects
+
+	
+
+Gotong royong dan perbaikan fasilitas
+
+
+
+
+Local Events
+
+	
+
+Pertemuan, festival, kerja bakti
+
+
+
+
+Community Contributions
+
+	
+
+Donasi barang, uang, dan tenaga
+
+
+
+
+Neighborhood Reputation
+
+	
+
+Riwayat kontribusi sosial pada lingkungan
+
+
+
+
+Community Representatives
+
+	
+
+Pengurus lokal pada pengembangan berikutnya
+
+Keanggotaan lingkungan didasarkan pada domisili karakter. Pemain tidak bisa berpindah RT sesuka hati hanya untuk mengakses bonus kegiatan.
+
+Pada MVP, penempatan RT dapat dilakukan otomatis ketika pemain membuat karakter dan memilih desa.
+
+Ketika pemain berpindah domisili, hubungan keanggotaan lingkungan sebelumnya ditutup dan hubungan lingkungan baru dibuat. Riwayat kontribusinya tetap menjadi bagian dari sejarah karakter.
+
+Contoh gameplay RT
+
+Sebuah RT membutuhkan perbaikan fasilitas air.
+
+Pemain dapat menyampaikan kebutuhan, mendiskusikan prioritas, mengumpulkan kontribusi sukarela, dan melaksanakan kegiatan.
+
+Jika memerlukan dana atau fasilitas pemerintahan, usulan komunitas diteruskan ke Governance Engine sebagai proposal.
+
+Perbedaan penting: pengurus RT dalam game tidak otomatis memiliki kewenangan mengeluarkan uang kas pemerintah desa. Ia hanya mempunyai izin pada ruang komunitas dan kegiatan yang menjadi tanggung jawabnya.
+
+4. Organization System — guild versi masyarakat
+
+Organisasi adalah padanan sistem guild dalam MMORPG, tetapi dalam Project NUSA bentuknya lebih heterogen.
+
+Pemain dapat membangun kelompok berdasarkan profesi, kepentingan bersama, kegiatan sosial, atau tujuan ekonomi.
+
+Kategori organisasi
+
+Community Organization
+
+Kelompok relawan, komunitas lingkungan, organisasi sosial, dan kelompok kegiatan warga.
+
+Cooperative
+
+Organisasi ekonomi bersama yang memiliki modal, anggota, perdagangan, dan mekanisme pengambilan keputusan.
+
+Professional Association
+
+Asosiasi petani, pedagang, pekerja, pengusaha, atau profesi lainnya.
+
+Educational & Cultural Community
+
+Kelompok belajar, pelatihan, seni, kebudayaan, dan kegiatan pengembangan masyarakat.
+
+Organisasi dapat memiliki anggota dari desa berbeda jika tipe dan cakupannya mengizinkan.
+
+Organization Lifecycle
+
+draft → registration → active → suspended / dissolved
+
+Contoh ketentuan awal untuk pendirian organisasi:
+
+Ketentuan
+
+	
+
+Aturan MVP
+
+
+
+
+Pendiri
+
+	
+
+1 pemain
+
+
+
+
+Minimal anggota untuk aktivasi
+
+	
+
+3 pemain terverifikasi
+
+
+
+
+Wilayah awal
+
+	
+
+Desa/kelurahan
+
+
+
+
+Batas keanggotaan
+
+	
+
+Dikonfigurasi per organisasi
+
+
+
+
+Iuran
+
+	
+
+Opsional
+
+
+
+
+Kas organisasi
+
+	
+
+Terpisah dari wallet pribadi
+
+
+
+
+Pengurus
+
+	
+
+Ketua, bendahara, moderator
+
+
+
+
+Pembubaran
+
+	
+
+Berdasarkan aturan organisasi dan audit aset
+
+Ketentuan tiga anggota merupakan parameter permainan. Bila closed alpha masih sepi, organisasi dapat berstatus provisional tanpa mendapatkan semua fasilitas sampai jumlah anggota mencukupi.
+
+Organizational Roles
+
+Role
+
+	
+
+Hak
+
+
+
+
+Founder
+
+	
+
+Menginisiasi organisasi dan aturan awal
+
+
+
+
+Chairperson
+
+	
+
+Menjalankan kepemimpinan sesuai mandat
+
+
+
+
+Treasurer
+
+	
+
+Mengelola transaksi yang telah disetujui
+
+
+
+
+Moderator
+
+	
+
+Memoderasi ruang diskusi organisasi
+
+
+
+
+Member
+
+	
+
+Berpartisipasi, mengajukan kegiatan dan keputusan anggota
+
+Founder tidak otomatis memiliki kekuasaan selamanya. Organisasi bisa menerapkan masa jabatan pengurus serta mekanisme pemilihan internal.
+
+Koperasi — organisasi ekonomi kolektif
+
+Koperasi menjadi fitur yang sangat relevan dengan konsep ekonomi masyarakat Indonesia.
+
+Misalnya lima petani di Sumberjati membentuk koperasi, mengumpulkan modal, membeli bahan produksi secara kolektif, dan memasarkan hasil panen ke Mekarjaya.
+
+Koperasi menggunakan rekening milik organisasi melalui Economic Engine v0.3, bukan dompet pribadi ketua.
+
+Pada MVP, koperasi dapat memiliki anggota, iuran modal, gudang, order pasar, serta laporan kas.
+
+Pembagian surplus, pinjaman anggota, dan sistem simpan-pinjam penuh sebaiknya ditunda sampai aturan ekonomi dan anti-penyalahgunaannya matang.
+
+Koperasi juga tidak otomatis memperoleh kewenangan pemerintahan karena jumlah anggotanya besar.
+
+5. Reputation & Trust System
+
+Reputasi harus menjadi hasil aktivitas karakter selama bermain, bukan sekadar angka popularitas.
+
+Saya mengusulkan Multidimensional Reputation System.
+
+Character Reputation Profile
+
+Contoh reputasi Arga Pratama
+
+Social Trust
+
+76/100
+
+Keandalan dan kontribusi dalam kegiatan masyarakat
+
+Economic Reliability
+
+84/100
+
+Penyelesaian kontrak dan kewajiban ekonomi
+
+Civic Contribution
+
+65/100
+
+Partisipasi dalam kegiatan dan pembangunan publik
+
+Reputasi karakter bersifat terpisah dari kepercayaan masyarakat terhadap pemerintah desa.
+Sumber perubahan reputasi
+
+Aktivitas
+
+	
+
+Dampak
+
+
+
+
+Menyelesaikan pekerjaan sesuai kontrak
+
+	
+
+Economic Reliability meningkat
+
+
+
+
+Menyelesaikan kegiatan sukarela yang terverifikasi
+
+	
+
+Civic Contribution meningkat
+
+
+
+
+Memenuhi kewajiban organisasi
+
+	
+
+Social Trust dapat meningkat
+
+
+
+
+Wanprestasi yang terverifikasi
+
+	
+
+Economic Reliability menurun
+
+
+
+
+Penyalahgunaan jabatan organisasi yang terbukti
+
+	
+
+Social Trust menurun
+
+
+
+
+Mendapat banyak like atau follower
+
+	
+
+Tidak otomatis menghasilkan reputasi
+
+Poin penting: transaksi dalam jumlah besar tidak otomatis memberikan reputasi tinggi. Pembayaran kepada teman yang bolak-balik ditransfer tidak boleh berubah menjadi sumber farming reputasi.
+
+Rumus pembaruan reputasi
+
+Setiap dimensi memiliki skor antara 0–100 dengan nilai awal 50.
+
+𝑅
+𝑏
+𝑎
+𝑟
+𝑢
+=
+clamp
+⁡
+(
+𝑅
+𝑙
+𝑎
+𝑚
+𝑎
++
+Δ
+𝑣
+𝑎
+𝑙
+𝑖
+𝑑
+,
+0
+,
+100
+)
+R
+baru
+	​
+
+=clamp(R
+lama
+	​
+
++Δ
+valid
+	​
+
+,0,100)
+
+Δvalid dihitung dari event yang sudah diverifikasi, menggunakan bobot, batas per aktivitas, dan batas harian.
+
+Contoh parameter awal:
+
+Aktivitas
+
+	
+
+Maksimum perubahan
+
+
+
+
+Menyelesaikan tugas komunitas
+
+	
+
++2 per event
+
+
+
+
+Menyelesaikan kontrak pekerjaan
+
+	
+
++1 per kontrak yang memenuhi syarat
+
+
+
+
+Menyelesaikan kontribusi proyek
+
+	
+
++3 per proyek
+
+
+
+
+Pelanggaran terkonfirmasi
+
+	
+
+Berdasarkan kategori, melalui moderation rules
+
+Pada aktivitas berulang dari pasangan karakter yang sama, gunakan diminishing returns atau batas kontribusi per pasangan selama periode tertentu.
+
+Reputasi bisa diberi decay ringan menuju nilai netral pada periode panjang, tetapi jangan menghukum pemain secara agresif hanya karena tidak login.
+
+Anti-reputation farming
+
+Reputation Engine harus menerapkan:
+
+Event source yang sah dan tidak dapat dibuat bebas oleh client.
+
+Unique source ID agar satu aktivitas tidak memberi reward dua kali.
+
+Batas reward per karakter, per aktivitas, dan per periode.
+
+Pembatasan interaksi berulang dari pasangan akun yang sama.
+
+Pemeriksaan aktivitas yang benar-benar selesai, bukan hanya tombol diklik.
+
+Peninjauan sebelum sanksi atau laporan pemain mengurangi reputasi.
+
+Reputasi tidak boleh menjadi satu-satunya dasar mendapatkan jabatan publik. Dalam pemilihan, ia hanya salah satu komponen yang dibatasi oleh ruleset Governance v0.4.
+
+6. Community Event & Collective Action System
+
+Sistem kegiatan sosial akan membuat kehidupan desa terasa aktif tanpa bergantung pada interaksi chat terus-menerus.
+
+Kategori event
+
+Event
+
+	
+
+Contoh gameplay
+
+	
+
+Hubungan dengan sistem lain
+
+
+
+
+Gotong Royong
+
+	
+
+Membersihkan lingkungan, memperbaiki fasilitas kecil
+
+	
+
+World & Social
+
+
+
+
+Community Meeting
+
+	
+
+Membahas kebutuhan warga
+
+	
+
+Governance
+
+
+
+
+Cooperative Activity
+
+	
+
+Pengumpulan hasil panen dan distribusi
+
+	
+
+Economy
+
+
+
+
+Training
+
+	
+
+Pelatihan pertanian atau keterampilan
+
+	
+
+Character
+
+
+
+
+Festival
+
+	
+
+Kegiatan kebudayaan dan perdagangan lokal
+
+	
+
+Social & Economy
+
+
+
+
+Relief Activity
+
+	
+
+Respons terhadap bencana atau kelangkaan
+
+	
+
+World & Governance
+
+Kegiatan berlangsung mengikuti waktu nyata. Setiap event mempunyai jadwal, penyelenggara, kapasitas peserta, dan persyaratan.
+
+Untuk pemain dari zona waktu berbeda, kegiatan perlu menyediakan opsi kontribusi asinkron agar satu kelompok wilayah tidak selalu diuntungkan karena jadwal yang sesuai dengan jam aktivitas mereka.
+
+Community Event Lifecycle
+
+Draft & Scheduling
+
+Pengurus organisasi atau komunitas membuat kegiatan menggunakan template.
+
+Registration
+
+Pemain mendaftar dan melihat kebutuhan sumber daya serta agenda.
+
+Contribution
+
+Pemain berkontribusi melalui tenaga, uang virtual, atau barang yang tersedia.
+
+Verification
+
+Engine memeriksa apakah target kegiatan dan kontribusi benar-benar terpenuhi.
+
+Completion
+
+Hasil kegiatan diterapkan, kemudian poin pengalaman/reputasi diberikan satu kali.
+
+Reporting
+
+Riwayat kegiatan, penggunaan dana, dan hasilnya ditampilkan sesuai tingkat keterbukaan event.
+
+Contoh proyek komunitas
+
+Kegiatan RW 001 · Sumberjati
+
+Perbaikan Saluran Air
+Ilustrasi
+
+Warga bekerja sama mengumpulkan bahan, biaya, dan tenaga untuk memperbaiki fasilitas lingkungan.
+
+Dana
+
+6.200/10.000 NUS
+
+Material
+
+24/40 unit
+
+Tenaga
+
+18/25 poin
+
+Manfaat potensial: kualitas fasilitas lingkungan meningkat setelah kebutuhan terpenuhi dan pekerjaan diverifikasi.
+
+Semua kontribusi uang harus menggunakan Ledger Service v0.3. Donasi barang menggunakan Inventory Service, sedangkan kontribusi tenaga menggunakan aktivitas karakter yang terjadwal.
+
+Nilai kontribusi bukan sekadar angka yang bisa dikirim melalui API.
+
+Perbedaan proyek masyarakat dan proyek pemerintah
+
+Komponen
+
+	
+
+Community Project
+
+	
+
+Government Project
+
+
+
+
+Pengelola
+
+	
+
+Organisasi/komunitas
+
+	
+
+Pejabat berwenang
+
+
+
+
+Dana
+
+	
+
+Kontribusi sukarela
+
+	
+
+Anggaran publik
+
+
+
+
+Persetujuan
+
+	
+
+Aturan organisasi
+
+	
+
+Governance Engine
+
+
+
+
+Audit
+
+	
+
+Laporan komunitas
+
+	
+
+Audit anggaran dan kontrak
+
+
+
+
+Dampak
+
+	
+
+Fasilitas/kegiatan komunitas
+
+	
+
+Infrastruktur dan layanan publik
+
+Sebuah kegiatan komunitas dapat mengajukan bantuan pemerintah, tetapi dana pemerintah baru bisa digunakan setelah melalui prosedur sah dalam Governance v0.4.
+
+Kedua jenis proyek tidak boleh mengklaim material yang sama untuk menyelesaikan dua pekerjaan berbeda.
+
+7. Communication & Social Feed
+
+Karena Project NUSA berbasis teks, komunikasi menjadi bagian penting dari pengalaman bermain.
+
+Namun kita tidak perlu langsung membuat aplikasi chat yang menyaingi Discord.
+
+Communication Channels
+
+Channel
+
+	
+
+Akses
+
+	
+
+Fungsi
+
+
+
+
+World News
+
+	
+
+Seluruh pemain
+
+	
+
+Berita dan kejadian dunia
+
+
+
+
+Regional Feed
+
+	
+
+Warga atau pengunjung sesuai aturan
+
+	
+
+Informasi ekonomi dan kegiatan wilayah
+
+
+
+
+Neighborhood Feed
+
+	
+
+Warga lingkungan terkait
+
+	
+
+Percakapan dan kegiatan RT/RW
+
+
+
+
+Organization Channel
+
+	
+
+Anggota yang berwenang
+
+	
+
+Koordinasi organisasi
+
+
+
+
+Direct Message
+
+	
+
+Peserta percakapan
+
+	
+
+Komunikasi antarindividu
+
+
+
+
+Governance Announcement
+
+	
+
+Publik
+
+	
+
+Keputusan dan pengumuman resmi
+
+Saya menyarankan membedakan World News yang dihasilkan sistem dari Community Feed yang berisi konten pengguna.
+
+Berita sistem harus dapat ditelusuri ke world event, kebijakan, atau transaksi yang benar-benar terjadi. Pemain tidak boleh membuat posting biasa yang terlihat seolah-olah merupakan pengumuman resmi pemerintah.
+
+Arsitektur komunikasi
+
+Next.js / Flutter Client
+
+Post · Comment · Chat · Notifications
+
+Go Social API
+
+Auth · Membership · Moderation · Rate Limits
+
+PostgreSQL
+
+Persisted Messages · Idempotency · Outbox
+
+Supabase Realtime Broadcast
+
+Authorized Private Channels
+
+Untuk Realtime, dokumentasi Supabase merekomendasikan Broadcast untuk banyak skenario pembaruan langsung dan mendukung otorisasi private channel berbasis RLS. 
+Supabase Docs
++2
+
+Pesan harus disimpan ke PostgreSQL sebelum disiarkan. Broadcast berfungsi mempercepat tampilan pesan, bukan menjadi satu-satunya penyimpanan riwayat.
+
+Supabase Broadcast memiliki mekanisme replay terbatas, sehingga riwayat chat jangka panjang tetap diambil dari tabel aplikasi, bukan mengandalkan replay Realtime. 
+Supabase Docs
+
+Realtime topics
+
+Contoh struktur topik:
+
+Plain text
+world:{world_id}:news
+region:{region_id}:feed
+neighborhood:{neighborhood_id}:chat
+organization:{organization_id}:chat
+conversation:{conversation_id}:messages
+character:{character_id}:notifications
+
+Semua channel nonpublik wajib memeriksa keanggotaan saat berlangganan. Dalam implementasi, gunakan topik private dan token yang berwenang, bukan sekadar menyembunyikan nama topik dari UI.
+
+Ketika pemain dikeluarkan dari organisasi, akses API langsung dicabut. Koneksi Realtime yang sudah aktif juga perlu diputus atau dirotasi melalui mekanisme sesi/topik agar perubahan keanggotaan tidak bergantung pada pemeriksaan saat subscribe saja.
+
+Moderasi dan keamanan komunitas
+
+Game yang berisi simulasi politik dan kehidupan sosial mempunyai risiko konflik antarpemain, spam, penipuan, serta pelecehan.
+
+Karena itu fitur minimum mencakup laporan pengguna, mute, block, moderator, rate limit, penanganan spam, penyaringan konten berbahaya, dan proses peninjauan tindakan moderasi.
+
+Kita harus membedakan konflik yang sah sebagai bagian dari permainan—seperti perbedaan pendapat mengenai anggaran desa—dengan serangan personal terhadap pemain nyata.
+
+Tidak ada kebutuhan untuk meminta data pribadi pemain di luar yang benar-benar diperlukan untuk menjalankan akun. Nama dan alamat dunia permainan harus dianggap fiktif.
+
+Untuk keamanan API, pemeriksaan izin harus dilakukan pada tingkat objek dan fungsi, bukan hanya memeriksa apakah user sudah login. Prinsip ini sejalan dengan risiko Broken Object Level Authorization dan Broken Function Level Authorization pada OWASP API Security Top 10. 
+OWASP API Security Top 10
+
+8. NPC Social Simulation — masyarakat yang tetap hidup
+
+Social System harus konsisten dengan Population Cohort Model pada World Design v0.2.
+
+Kita tidak akan menciptakan ribuan NPC yang masing-masing menulis komentar, memiliki pertemanan, dan mengikuti chat.
+
+Sebaliknya, NPC dibagi berdasarkan kelompok aktivitas dan menggunakan indikator perilaku agregat.
+
+NPC Social Cohorts
+
+Kelompok
+
+	
+
+Kepentingan utama
+
+	
+
+Contoh respons
+
+
+
+
+Pertanian
+
+	
+
+Irigasi, harga hasil panen, infrastruktur
+
+	
+
+Mendukung proyek pertanian yang bermanfaat
+
+
+
+
+Perdagangan
+
+	
+
+Pasar, logistik, akses barang
+
+	
+
+Merespons perubahan biaya distribusi
+
+
+
+
+Industri
+
+	
+
+Tenaga kerja, pasokan, produktivitas
+
+	
+
+Merespons kebijakan ekonomi lokal
+
+
+
+
+Tidak/belum bekerja
+
+	
+
+Pekerjaan, layanan, bantuan
+
+	
+
+Merespons program ketenagakerjaan
+
+Satu cohort ekonomi dapat memiliki profil preferensi sosial. Kita tidak perlu membuat populasi baru untuk simulasi sosial.
+
+Social Indicators
+
+Saya menyarankan empat indikator wilayah:
+
+Indikator
+
+	
+
+Rentang
+
+	
+
+Fungsi
+
+
+
+
+Social Cohesion
+
+	
+
+0–100
+
+	
+
+Menggambarkan tingkat kerja sama masyarakat
+
+
+
+
+Civic Participation
+
+	
+
+0–100
+
+	
+
+Mengukur keterlibatan warga dalam kegiatan
+
+
+
+
+Community Satisfaction
+
+	
+
+0–100
+
+	
+
+Menggambarkan kepuasan terhadap kondisi sosial
+
+
+
+
+Local Trust
+
+	
+
+0–100
+
+	
+
+Menggambarkan kepercayaan antarpelaku sosial
+
+Keempatnya berbeda dari government_trust pada Governance v0.4 dan welfare pada World v0.2.
+
+Contoh Social Cohesion Index
+𝑆
+𝐶
+𝐼
+=
+0.35
+𝑇
++
+0.30
+𝑃
++
+0.20
+𝑆
++
+0.15
+𝐸
+SCI=0.35T+0.30P+0.20S+0.15E
+
+Dengan:
+
+𝑇
+T: kepercayaan sosial lokal.
+
+𝑃
+P: tingkat partisipasi masyarakat.
+
+𝑆
+S: kepuasan terhadap kondisi sosial.
+
+𝐸
+E: keberhasilan kegiatan komunitas.
+
+Bobot merupakan parameter balancing awal.
+
+Perhitungan dilakukan pada simulation tick dan sebaiknya menggunakan smoothing agar indikator tidak berubah terlalu tajam akibat satu kegiatan.
+
+Hubungan dengan pemerintahan
+
+Social Cohesion tidak boleh digunakan sebagai pengganti hasil pemilihan.
+
+Namun indikator ini dapat memengaruhi kemungkinan keberhasilan program komunitas, minat NPC mengikuti kegiatan, dan kebutuhan aspirasi masyarakat.
+
+Governance Engine tetap mempunyai rumus evaluasi dan pemilihan sendiri.
+
+9. Multilingual Social System
+
+Dukungan multibahasa adalah salah satu keunggulan yang ingin kita bangun sejak awal.
+
+Project NUSA memungkinkan pemain Indonesia, Jepang, Inggris, atau negara lain berpartisipasi dalam dunia yang sama.
+
+Strategi bahasa
+
+Jenis konten
+
+	
+
+Implementasi
+
+
+
+
+UI dan menu
+
+	
+
+Translation keys
+
+
+
+
+Nama organisasi
+
+	
+
+Menggunakan nama asli yang diberikan pendiri
+
+
+
+
+Deskripsi organisasi
+
+	
+
+Teks asli dan terjemahan opsional
+
+
+
+
+System News
+
+	
+
+Terjemahan resmi berdasarkan locale
+
+
+
+
+Event otomatis
+
+	
+
+Localized event templates
+
+
+
+
+User-generated content
+
+	
+
+Menyimpan teks asli
+
+
+
+
+Private Chat
+
+	
+
+Teks asli, terjemahan berdasarkan permintaan
+
+Untuk MVP, bahasa utama adalah id-ID dan en-US.
+
+Penting: chat tidak otomatis diterjemahkan tanpa penanda. Pemain harus dapat membedakan teks asli dari terjemahan, terutama dalam komunikasi ekonomi, kontrak, dan keputusan organisasi.
+
+Terjemahan otomatis juga tidak boleh mengubah isi dokumen resmi atau kontrak yang telah disetujui. Sistem menyimpan versi asli sebagai sumber rujukan.
+
+10. Technical Architecture — Go Social Engine
+
+Social Engine tetap menjadi bagian dari Go modular monolith yang telah kita tetapkan.
+
+Next.js Web / PWA
+
+Profile · Neighborhood · Organization · Events · Chat
+
+Go Social Engine
+
+Relationship Service
+
+Community Service
+
+Organization Service
+
+Reputation Engine
+
+Event Service
+
+Messaging & Moderation
+
+World + Economy
+
+Domisili, populasi, kontribusi, organisasi ekonomi
+
+Governance
+
+Aspirasi, lembaga, kebijakan dan proyek
+
+PostgreSQL · Worker · Realtime Broadcast
+
+Persistent state, jobs, audit, notification
+
+Struktur modul Go
+Plain text
+internal/
+└── social/
+    ├── domain/
+    │   ├── relationship.go
+    │   ├── neighborhood.go
+    │   ├── organization.go
+    │   ├── reputation.go
+    │   ├── community_event.go
+    │   └── message.go
+    ├── relationships/
+    ├── residency/
+    ├── neighborhoods/
+    ├── organizations/
+    │   ├── membership.go
+    │   ├── permissions.go
+    │   ├── treasury.go
+    │   └── cooperative.go
+    ├── reputation/
+    │   ├── evaluator.go
+    │   ├── anti_farming.go
+    │   └── score_projection.go
+    ├── events/
+    │   ├── scheduling.go
+    │   ├── contributions.go
+    │   └── completion.go
+    ├── messaging/
+    ├── moderation/
+    ├── simulation/
+    │   └── social_tick.go
+    └── repository/
+        └── postgres/
+
+Setiap service bertanggung jawab pada data dan aturan domainnya masing-masing.
+
+Contohnya, Organization Service tidak boleh mengubah saldo organisasi dengan query langsung. Ia harus menggunakan Ledger Service dari Economic Engine.
+
+11. Database Design — PostgreSQL
+
+Kita membuat schema social yang terhubung dengan world, economy, dan governance.
+
+Domain relationship
+Plain text
+economy.actors (player actors)
+    |
+    +-- social.residencies
+    |       |
+    |       +-- social.neighborhoods
+    |
+    +-- social.relationships
+    |
+    +-- social.organization_memberships
+    |       |
+    |       +-- social.organizations
+    |               |
+    |               +-- economy.actors (organization)
+    |               +-- organization treasury
+    |
+    +-- social.community_event_participants
+    |       |
+    |       +-- social.community_events
+    |               |
+    |               +-- social.contributions
+    |
+    +-- social.reputation_events
+    |       |
+    |       +-- social.reputation_scores
+    |
+    +-- social.messages
+            |
+            +-- social.communication_spaces
+A. Penyesuaian Economy Actor
+
+Pada v0.3, economy.actors belum memasukkan organisasi sosial sebagai jenis pelaku ekonomi.
+
+Karena organisasi dapat memiliki rekening sendiri, kita perlu menambahkan organization sebagai actor type.
+
+Contoh migration:
+
+SQL
+
+-- Sesuaikan nama constraint dengan migration
+-- Economy v0.3 yang benar-benar terpasang.
+ALTER TABLE economy.actors
+DROP CONSTRAINT IF EXISTS actors_actor_type_check;
+
+ALTER TABLE economy.actors
+ADD CONSTRAINT actors_actor_type_check
+CHECK (actor_type IN (
+    'player',
+    'company',
+    'npc_household',
+    'npc_business',
+    'government',
+    'organization',
+    'system'
+));
+
+
+Perubahan tersebut harus dijalankan sebagai migration terkontrol. Jangan menghapus constraint lain secara tidak sengaja.
+
+Penting: lembaga pemerintah seperti BPD tidak otomatis memakai actor_type = organization. Jabatan dan kewenangan formal tetap dikelola Governance Engine, bukan Organization Service.
+
+B. Core Social Schema
+SQL
+
+CREATE SCHEMA IF NOT EXISTS social;
+
+CREATE TABLE social.neighborhoods (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    world_id UUID NOT NULL,
+    region_id UUID NOT NULL,
+    parent_id UUID
+        REFERENCES social.neighborhoods(id),
+    code TEXT NOT NULL,
+    unit_type TEXT NOT NULL
+        CHECK (unit_type IN ('rw', 'rt')),
+    name TEXT NOT NULL,
+    UNIQUE (region_id, code),
+    FOREIGN KEY (world_id, region_id)
+        REFERENCES world.regions(world_id, id)
+);
+
+CREATE TABLE social.residencies (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    actor_id UUID NOT NULL
+        REFERENCES economy.actors(id),
+    region_id UUID NOT NULL
+        REFERENCES world.regions(id),
+    neighborhood_id UUID
+        REFERENCES social.neighborhoods(id),
+    started_at TIMESTAMPTZ NOT NULL,
+    ended_at TIMESTAMPTZ,
+    CHECK (
+        ended_at IS NULL
+        OR ended_at > started_at
+    )
+);
+
+CREATE UNIQUE INDEX one_active_residency
+ON social.residencies(actor_id)
+WHERE ended_at IS NULL;
+
+CREATE TABLE social.organizations (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    world_id UUID NOT NULL
+        REFERENCES world.worlds(id),
+    home_region_id UUID NOT NULL
+        REFERENCES world.regions(id),
+    economic_actor_id UUID NOT NULL UNIQUE
+        REFERENCES economy.actors(id),
+    founder_actor_id UUID NOT NULL
+        REFERENCES economy.actors(id),
+    name TEXT NOT NULL,
+    organization_type TEXT NOT NULL
+        CHECK (organization_type IN (
+            'community',
+            'cooperative',
+            'professional',
+            'education_culture'
+        )),
+    status TEXT NOT NULL DEFAULT 'draft'
+        CHECK (status IN (
+            'draft', 'registration',
+            'active', 'suspended', 'dissolved'
+        )),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE social.organization_memberships (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id UUID NOT NULL
+        REFERENCES social.organizations(id),
+    member_actor_id UUID NOT NULL
+        REFERENCES economy.actors(id),
+    member_role TEXT NOT NULL DEFAULT 'member'
+        CHECK (member_role IN (
+            'founder', 'chairperson',
+            'treasurer', 'moderator', 'member'
+        )),
+    status TEXT NOT NULL
+        CHECK (status IN (
+            'pending', 'active',
+            'left', 'removed', 'banned'
+        )),
+    joined_at TIMESTAMPTZ,
+    ended_at TIMESTAMPTZ
+);
+
+CREATE UNIQUE INDEX one_current_org_membership
+ON social.organization_memberships (
+    organization_id, member_actor_id
+)
+WHERE status IN ('pending', 'active');
+
+CREATE TABLE social.reputation_events (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    actor_id UUID NOT NULL
+        REFERENCES economy.actors(id),
+    dimension TEXT NOT NULL
+        CHECK (dimension IN (
+            'social_trust',
+            'economic_reliability',
+            'civic_contribution'
+        )),
+    delta SMALLINT NOT NULL
+        CHECK (delta BETWEEN -20 AND 20),
+    source_type TEXT NOT NULL,
+    source_id UUID NOT NULL,
+    status TEXT NOT NULL
+        CHECK (status IN (
+            'pending', 'verified', 'reversed'
+        )),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (
+        actor_id, dimension,
+        source_type, source_id
+    )
+);
+
+CREATE TABLE social.reputation_scores (
+    actor_id UUID NOT NULL
+        REFERENCES economy.actors(id),
+    dimension TEXT NOT NULL,
+    score SMALLINT NOT NULL DEFAULT 50
+        CHECK (score BETWEEN 0 AND 100),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (actor_id, dimension)
+);
+
+
+Catatan implementasi: DDL ini merupakan fondasi dan belum lengkap untuk deployment produksi.
+
+Validasi lintas tabel masih diperlukan untuk memastikan organisasi, aktor, domisili, dan neighborhood berada dalam world serta wilayah yang sesuai. Tipe player juga harus diverifikasi pada setiap operasi keanggotaan karakter.
+
+social.residencies sebaiknya menjadi sumber kebenaran domisili karakter, sedangkan lokasi yang disalin pada profil atau tabel aktor adalah cache yang disinkronkan. Governance Engine menggunakan snapshot domisili ketika menentukan kelayakan pemilih.
+
+C. Event & Contribution Tables
+
+Tabel
+
+	
+
+Field penting
+
+
+
+
+social.community_events
+
+	
+
+Organizer, type, schedule, status, capacity
+
+
+
+
+social.event_participants
+
+	
+
+Event, actor, registration, attendance
+
+
+
+
+social.community_projects
+
+	
+
+Organizer, objectives, resource requirements
+
+
+
+
+social.contributions
+
+	
+
+Contributor, project, type, quantity, source reference
+
+
+
+
+social.organization_decisions
+
+	
+
+Proposal dan keputusan anggota
+
+
+
+
+social.organization_votes
+
+	
+
+Identitas pemilih, keputusan, aturan
+
+
+
+
+social.relationships
+
+	
+
+Source, target, relationship type, status
+
+
+
+
+social.communication_spaces
+
+	
+
+Region/org/conversation scope, visibility
+
+
+
+
+social.space_memberships
+
+	
+
+Akses ruang privat
+
+
+
+
+social.messages
+
+	
+
+Space, author, body, timestamps, moderation status
+
+
+
+
+social.content_reports
+
+	
+
+Pelapor, target, alasan, status
+
+
+
+
+social.moderation_actions
+
+	
+
+Moderator, target, tindakan, alasan
+
+contributions perlu menyimpan identitas jurnal ledger atau inventory movement yang menjadi bukti kontribusi. Bukti tersebut harus unik untuk mencegah satu transaksi diklaim oleh beberapa proyek.
+
+Untuk pesan langsung, gunakan participants table yang jelas daripada hanya menyimpan dua ID di sisi client.
+
+Sistem dapat menambahkan idempotency_key, deleted_at, edited_at, dan version pada tabel yang relevan agar retry serta moderasi lebih mudah diimplementasikan.
+
+12. Social API Contract
+Relationships & Profile
+
+Method
+
+	
+
+Endpoint
+
+	
+
+Fungsi
+
+
+
+
+GET
+
+	
+
+/v1/social/profiles/{characterId}
+
+	
+
+Profil sosial yang boleh dilihat
+
+
+
+
+POST
+
+	
+
+/v1/social/friend-requests
+
+	
+
+Meminta pertemanan
+
+
+
+
+POST
+
+	
+
+/v1/social/friend-requests/{id}/accept
+
+	
+
+Menerima pertemanan
+
+
+
+
+POST
+
+	
+
+/v1/social/blocks
+
+	
+
+Memblokir karakter
+
+
+
+
+GET
+
+	
+
+/v1/social/me/relationships
+
+	
+
+Daftar relasi pribadi
+
+
+
+
+GET
+
+	
+
+/v1/social/me/reputation
+
+	
+
+Reputasi dan sumbernya
+
+Neighborhood & Organizations
+
+Method
+
+	
+
+Endpoint
+
+	
+
+Fungsi
+
+
+
+
+GET
+
+	
+
+/v1/social/neighborhoods/me
+
+	
+
+Lingkungan domisili
+
+
+
+
+GET
+
+	
+
+/v1/social/neighborhoods/{id}
+
+	
+
+Informasi lingkungan
+
+
+
+
+GET
+
+	
+
+/v1/social/organizations
+
+	
+
+Menjelajahi organisasi
+
+
+
+
+POST
+
+	
+
+/v1/social/organizations
+
+	
+
+Membuat organisasi
+
+
+
+
+POST
+
+	
+
+/v1/social/organizations/{id}/join
+
+	
+
+Mengajukan keanggotaan
+
+
+
+
+POST
+
+	
+
+/v1/social/organizations/{id}/members/{memberId}/approve
+
+	
+
+Menyetujui anggota
+
+
+
+
+GET
+
+	
+
+/v1/social/organizations/{id}/treasury
+
+	
+
+Kas sesuai hak akses
+
+
+
+
+POST
+
+	
+
+/v1/social/organizations/{id}/decisions
+
+	
+
+Mengajukan keputusan organisasi
+
+Events & Community
+
+Method
+
+	
+
+Endpoint
+
+	
+
+Fungsi
+
+
+
+
+GET
+
+	
+
+/v1/social/events
+
+	
+
+Menampilkan kegiatan
+
+
+
+
+POST
+
+	
+
+/v1/social/events
+
+	
+
+Membuat kegiatan
+
+
+
+
+POST
+
+	
+
+/v1/social/events/{id}/register
+
+	
+
+Mendaftar kegiatan
+
+
+
+
+POST
+
+	
+
+/v1/social/events/{id}/contribute
+
+	
+
+Memberikan kontribusi
+
+
+
+
+GET
+
+	
+
+/v1/social/events/{id}/progress
+
+	
+
+Memeriksa progres
+
+
+
+
+GET
+
+	
+
+/v1/social/feeds/{spaceId}
+
+	
+
+Membaca feed
+
+
+
+
+POST
+
+	
+
+/v1/social/spaces/{spaceId}/messages
+
+	
+
+Mengirim pesan
+
+
+
+
+POST
+
+	
+
+/v1/social/reports
+
+	
+
+Melaporkan konten atau perilaku
+
+Tidak semua API dapat diakses oleh semua karakter.
+
+Misalnya, POST /organizations/{id}/decisions harus memeriksa role dan aturan organisasi. Sedangkan kontribusi uang harus memanggil Economy Service dengan idempotency key dan bukti ledger.
+
+Contoh Community Contribution
+JSON
+
+{
+  "event_id": "community-event-uuid",
+  "contribution_type": "currency",
+  "amount_minor": 500,
+  "idempotency_key": "unique-request-uuid"
+}
+
+
+Respons yang valid hanya boleh dikembalikan setelah kontribusi mempunyai pencatatan keuangan yang sah.
+
+JSON
+
+{
+  "contribution_id": "generated-uuid",
+  "status": "confirmed",
+  "amount_minor": 500,
+  "ledger_journal_id": "journal-uuid",
+  "reputation_reward_status": "pending_event_completion"
+}
+
+
+Reputasi tidak langsung diberikan hanya karena pemain memindahkan uang ke kegiatan. Reward menunggu ketentuan kegiatan terpenuhi dan kontribusi terverifikasi.
+
+13. Go Transaction Workflow
+
+Contoh proses kontribusi kegiatan:
+
+Go
+
+func (s *CommunityService) Contribute(
+    ctx context.Context,
+    req ContributionRequest,
+) error {
+    return s.db.WithSerializableTx(
+        ctx,
+        func(tx Tx) error {
+            event, err := tx.GetEventForUpdate(
+                ctx, req.EventID,
+            )
+            if err != nil {
+                return err
+            }
+
+            if !event.AcceptsContributions() {
+                return ErrEventClosed
+            }
+
+            if err := s.permissions.CheckContribution(
+                ctx, tx, req.ActorID, event,
+            ); err != nil {
+                return err
+            }
+
+            // Mencegah transaksi yang sama
+            // diproses kembali.
+            existing, err := tx.FindByIdempotencyKey(
+                ctx, req.ActorID, req.IdempotencyKey,
+            )
+            if err != nil {
+                return err
+            }
+            if existing != nil {
+                return nil
+            }
+
+            // Ledger Service dijalankan
+            // di dalam transaksi yang sama.
+            journal, err := s.economy.TransferInTx(
+                ctx, tx,
+                req.ActorID,
+                event.TreasuryAccountID,
+                req.AmountMinor,
+                req.IdempotencyKey,
+            )
+            if err != nil {
+                return err
+            }
+
+            if err := tx.SaveContribution(
+                ctx, event.ID, req.ActorID,
+                journal.ID, req.AmountMinor,
+                req.IdempotencyKey,
+            ); err != nil {
+                return err
+            }
+
+            return tx.InsertOutboxEvent(
+                ctx,
+                "social.contribution.confirmed",
+                event.ID,
+            )
+        },
+    )
+}
+
+Pseudocode arsitektur, bukan kode Go siap kompilasi. Untuk kontribusi barang atau tenaga kerja, gunakan handler terpisah sesuai jenis sumber daya.
+
+Sistem ini memastikan dana berpindah secara atomik bersama catatan kontribusi. Ketika transaksi gagal, keduanya dibatalkan.
+
+Notifikasi yang dikirim setelah commit dapat dicoba ulang tanpa mengulang perpindahan uang.
+
+14. Social Engine Integration dengan modul sebelumnya
+
+Agar seluruh GDD tetap konsisten, kita perlu menentukan hubungan antarmodul secara eksplisit.
+
+Peristiwa
+
+	
+
+Modul sumber
+
+	
+
+Dampak
+
+
+
+
+Pemain pindah domisili
+
+	
+
+Character/World
+
+	
+
+Membership lingkungan diperbarui
+
+
+
+
+Pemain menyelesaikan kontrak
+
+	
+
+Economy
+
+	
+
+Reputation Engine mengevaluasi bukti
+
+
+
+
+Organisasi mendirikan koperasi
+
+	
+
+Social
+
+	
+
+Economic actor dan rekening dibuat
+
+
+
+
+Komunitas mengusulkan pembangunan
+
+	
+
+Social
+
+	
+
+Proposal masuk Governance Engine
+
+
+
+
+Pemerintah mengesahkan proyek
+
+	
+
+Governance
+
+	
+
+Aktivitas ekonomi dan pembangunan dijadwalkan
+
+
+
+
+Event banjir terjadi
+
+	
+
+World
+
+	
+
+Kebutuhan komunitas dan bantuan dapat muncul
+
+
+
+
+Kegiatan sosial selesai
+
+	
+
+Social
+
+	
+
+Kontribusi dicatat, dampak yang sah diterapkan
+
+
+
+
+Pemain terpilih sebagai pejabat
+
+	
+
+Governance
+
+	
+
+Permission jabatan diperbarui, bukan mengganti peran organisasi
+
+Contoh integrasi dunia nyata dalam game
+Scenario S-05 — Kebangkitan Koperasi Sumberjati
+
+Social: lima pemain membentuk kelompok tani dan membangun hubungan kerja sama.
+
+Organization: kelompok mendirikan koperasi dengan kas serta pengurus sendiri.
+
+Economy: anggota menyetorkan modal, mengumpulkan hasil panen, dan memasarkannya bersama.
+
+World: distribusi hasil panen dari Sumberjati ke Mekarjaya meningkat melalui pengiriman aktual.
+
+Governance: koperasi mengajukan usulan peningkatan fasilitas jalan dan gudang.
+
+Political: warga dan lembaga berwenang mempertimbangkan manfaat, biaya, dan prioritas pembangunan.
+
+Persistent Impact: jika disetujui dan dibangun, fasilitas baru memengaruhi kondisi produksi serta logistik pada tick berikutnya.
+
+Kisah ini dapat berlangsung tanpa quest utama yang ditulis khusus untuk kelima pemain tersebut.
+
+Keputusan sosial menimbulkan aktivitas ekonomi; aktivitas ekonomi menghasilkan kebutuhan pembangunan; kebutuhan itu menjadi bagian dari proses pemerintahan.
+
+15. Social System Testing
+
+Sebelum masuk closed alpha, kita membutuhkan pengujian fungsional, integritas, dan keamanan.
+
+Test ID
+
+	
+
+Skenario
+
+	
+
+Expected Result
+
+
+
+
+SOC-001
+
+	
+
+Dua pemain saling mengikuti
+
+	
+
+Relasi tercatat tanpa duplikasi
+
+
+
+
+SOC-002
+
+	
+
+Friend request dikirim berulang
+
+	
+
+Hanya satu permintaan aktif
+
+
+
+
+SOC-003
+
+	
+
+Karakter diblokir
+
+	
+
+Akses interaksi langsung yang dilarang ditolak
+
+
+
+
+SOC-004
+
+	
+
+Pemain berpindah domisili
+
+	
+
+Hanya satu domisili aktif, riwayat tetap ada
+
+
+
+
+SOC-005
+
+	
+
+Pemain mencoba masuk ke RT lain tanpa domisili sah
+
+	
+
+Ditolak
+
+
+
+
+SOC-006
+
+	
+
+Organisasi didirikan dan diaktifkan
+
+	
+
+Persyaratan anggota terpenuhi
+
+
+
+
+SOC-007
+
+	
+
+Bendahara organisasi melakukan transfer tanpa mandat
+
+	
+
+Ditolak
+
+
+
+
+SOC-008
+
+	
+
+Kontribusi dikirim dua kali karena retry
+
+	
+
+Hanya satu transaksi valid
+
+
+
+
+SOC-009
+
+	
+
+Community event selesai
+
+	
+
+Reward diberikan sekali
+
+
+
+
+SOC-010
+
+	
+
+Pemain berulang kali berdagang dengan akun yang sama
+
+	
+
+Reputation farming dibatasi
+
+
+
+
+SOC-011
+
+	
+
+Pemain bukan anggota mengakses chat privat organisasi
+
+	
+
+Ditolak
+
+
+
+
+SOC-012
+
+	
+
+Pemain dikeluarkan ketika masih online
+
+	
+
+Akses chat dan subscription dicabut
+
+
+
+
+SOC-013
+
+	
+
+Moderator mencoba membaca DM yang tidak berhak diakses
+
+	
+
+Ditolak kecuali melalui prosedur review sah
+
+
+
+
+SOC-014
+
+	
+
+World tick berjalan tanpa pemain online
+
+	
+
+Indikator sosial tetap diperbarui
+
+
+
+
+SOC-015
+
+	
+
+Kontribusi gagal di tengah transaksi
+
+	
+
+Tidak ada saldo atau reward yang hilang/terduplikasi
+
+
+
+
+SOC-016
+
+	
+
+Satu source event dikirim berulang
+
+	
+
+Reputation event hanya dihitung satu kali
+
+
+
+
+SOC-017
+
+	
+
+Terjemahan chat diminta
+
+	
+
+Teks asli tetap tersimpan
+
+
+
+
+SOC-018
+
+	
+
+Pemain mencoba bertindak sebagai pemerintah melalui organisasi
+
+	
+
+Ditolak
+
+Social Invariants
+Plain text
+SOC-INVARIANT-001
+One active residential region per character.
+
+SOC-INVARIANT-002
+Community membership must respect
+the applicable residency rules.
+
+SOC-INVARIANT-003
+Organization funds are separate
+from member wallets.
+
+SOC-INVARIANT-004
+Every financial contribution must
+reference a valid ledger transaction.
+
+SOC-INVARIANT-005
+Every commodity contribution must
+reference valid inventory movements.
+
+SOC-INVARIANT-006
+A completed event cannot grant
+the same reward twice.
+
+SOC-INVARIANT-007
+Reputation cannot change without
+a verifiable source event.
+
+SOC-INVARIANT-008
+Organization roles cannot bypass
+government permissions.
+
+SOC-INVARIANT-009
+Private messages must only be
+accessible to authorized participants.
+
+SOC-INVARIANT-010
+NPC population activity cannot
+create unsupported money or items.
+16. MVP Social Development Roadmap
+
+Untuk fase awal, kita harus mempertahankan fokus agar game tidak berubah menjadi platform media sosial lengkap.
+
+Social MVP — Implementation Milestones
+
+Checklist perencanaan
+
+0/7
+
+S01 — Social Identity & Residency
+
+Profil sosial, domisili, lingkungan RT/RW, dan relasi karakter.
+
+S02 — Regional Feed & Messaging
+
+Feed wilayah, organisasi, direct messages terbatas, notifikasi dan moderasi.
+
+S03 — Organization Foundation
+
+Pendirian organisasi, anggota, pengurus, role/permissions dan kas.
+
+S04 — Community Events
+
+Pembuatan kegiatan, pendaftaran, kontribusi, penyelesaian dan audit.
+
+S05 — Reputation System
+
+Event-driven reputation, score projection, caps dan anti-farming.
+
+S06 — NPC Social Indicators
+
+Partisipasi, social cohesion, preferensi cohort dan pengaruh event.
+
+S07 — Cross-Module Integration
+
+Integrasi Economy, Governance, World, pengujian keamanan dan closed alpha.
+
+Checklist untuk menyusun backlog, bukan progres implementasi yang sudah tersinkronisasi dengan repository.
+Batasan MVP
+
+Masuk Closed Alpha
+
+Profil Sosial
+Domisili & RT/RW
+Pertemanan
+Feed Wilayah
+Chat Terbatas
+Organisasi
+Koperasi Dasar
+Kegiatan Komunitas
+Reputasi
+Moderasi
+
+Ditunda sampai versi berikutnya
+
+Keluarga/Rumah Tangga Virtual
+Sistem Pernikahan
+Simpan Pinjam Koperasi
+Asosiasi Antarprovinsi
+Konflik Organisasi Kompleks
+AI NPC Individual
+Media Sosial Lengkap
+Mengapa Household System ditunda?
+
+Konsep keluarga atau rumah tangga virtual memang relevan dengan simulasi kehidupan, tetapi dapat menambah banyak aturan baru: kepemilikan bersama, warisan, perpindahan rumah tangga, relasi personal, dan privasi.
+
+Untuk MVP, kita cukup mempunyai identitas karakter, domisili, komunitas, serta kepemilikan individu.
+
+Household System bisa dirancang terpisah setelah hubungan sosial dan sistem ekonomi sudah stabil. Pemain juga tidak perlu diwajibkan mengikuti mekanisme keluarga atau hubungan romantis untuk dapat berkembang.
+
+17. UI/UX — Social Dashboard
+
+Saya menyarankan sistem sosial memiliki halaman utama tersendiri, tetapi tetap terhubung dari dashboard karakter dan wilayah.
+
+NUSA / Community
+
+Desa Sumberjati · RW 001
+
+24
+
+Relasi
+
+2
+
+Organisasi
+
+3
+
+Kegiatan
+
+Aktivitas lingkungan
+
+Kerja Bakti RW 001
+
+Kegiatan bersama untuk perbaikan fasilitas lingkungan.
+
+8 peserta terdaftar
+
+Koperasi Tani Sumberjati
+
+Koperasi sedang mengumpulkan hasil panen anggota untuk penjualan bersama.
+
+Status: Pengumpulan komoditas
+
+Diskusi Warga
+
+Kegiatan
+
+Organisasi
+
+Kontribusi
+
+Konsep visual statis halaman komunitas. Navigasi dan fitur belum terhubung ke backend.
+18. Social Design Decisions v0.5
+
+Area
+
+	
+
+Keputusan
+
+
+
+
+Identitas sosial
+
+	
+
+Berbasis karakter virtual
+
+
+
+
+Lingkungan
+
+	
+
+RT/RW sebagai unit sosial di bawah desa/kelurahan
+
+
+
+
+Social Graph
+
+	
+
+Follow, friendship, professional connection, block
+
+
+
+
+Organisasi
+
+	
+
+Komunitas, koperasi, asosiasi, pendidikan/budaya
+
+
+
+
+Keuangan organisasi
+
+	
+
+Akun terpisah melalui Economic Ledger
+
+
+
+
+Community Events
+
+	
+
+Terjadwal, kontribusi terverifikasi
+
+
+
+
+Reputasi
+
+	
+
+Multidimensi, event-driven, anti-farming
+
+
+
+
+NPC Society
+
+	
+
+Menggunakan Population Cohorts v0.2
+
+
+
+
+Realtime
+
+	
+
+Authorized Broadcast
+
+
+
+
+Pesan
+
+	
+
+PostgreSQL sebagai sumber data utama
+
+
+
+
+Moderasi
+
+	
+
+Reports, block, rate limits, review dan audit
+
+
+
+
+Multibahasa
+
+	
+
+Indonesia dan Inggris pada MVP
+
+
+
+
+Governance Integration
+
+	
+
+Aspirasi dan proposal, tanpa melewati kewenangan formal
+
+
+
+
+Backend
+
+	
+
+Go modular monolith
+
+
+
+
+Database
+
+	
+
+PostgreSQL/Supabase
+
+
+
+
+Platform awal
+
+	
+
+Next.js Web/PWA
+
+19. Status keseluruhan Project NUSA
+
+Dengan selesainya v0.5, kita sekarang mempunyai lima domain desain utama.
+
+v0.1
+
+Core MMORPG
+
+Karakter, jalur hidup, konsep dunia, gameplay utama
+
+v0.2
+
+World Simulation
+
+Wilayah, populasi NPC, sumber daya, waktu, event
+
+v0.3
+
+Economic System
+
+Ledger, produksi, pekerjaan, perusahaan, pasar
+
+v0.4
+
+Political & Governance
+
+Jabatan, pemilihan, kebijakan, anggaran dan pembangunan
+
+v0.5
+
+Social & Community
+
+RT/RW, organisasi, koperasi, reputasi, kegiatan masyarakat
+
+Kelima GDD tersebut sudah memberikan arah sistem yang cukup kuat untuk memulai konsolidasi desain. Namun belum berarti seluruh kontrak teknis dan migration final siap dipakai bersama tanpa revisi.
+
+Rekomendasi tahap berikutnya
+
+Saya menyarankan GDD v0.6 — Master Game Architecture & Implementation Blueprint sebelum mulai coding secara besar-besaran.
+
+Pada tahap tersebut kita akan menggabungkan semua modul menjadi satu spesifikasi teknis dengan satu model World, Character, Actor, Region, Organization, dan Authority yang konsisten. Kita juga perlu memfinalkan ERD lintas modul, urutan migration, kontrak event, transaction boundaries, struktur repository Go, API versioning, deployment, serta pembagian milestone implementasi.
+
+Terdapat tiga hal yang khususnya harus diselaraskan: domisili antara Character, Social, dan Governance; status organisasi sebagai economic actor; serta pemisahan otorisasi organisasi, perusahaan, dan pejabat publik.
+
+Kesimpulan v0.5: Project NUSA kini bukan hanya MMORPG ekonomi dan pemerintahan. Kita sudah merancang dasar untuk sebuah masyarakat virtual di mana pemain dapat membangun jaringan sosial, membentuk lembaga, menggabungkan sumber daya, dan memengaruhi masa depan wilayahnya melalui tindakan kolektif.
+
+Kualitas game ini pada akhirnya akan ditentukan oleh seberapa alami hubungan antarsistem tersebut terasa bagi pemain, bukan oleh jumlah menu yang tersedia.
+
+If you want, I can:
+
+Jelaskan mekanisme moderasi dalam komunitas dan organisasi
+Jabarkan spesifikasi API untuk integrasi sistem sosial dan ekonomi
+Berikan contoh skenario gameplay interaksi antar organisasi dan pemerintah desa
+ChatGPT can make mistakes. Check important info.
+Latest response
+
+
+
+
+Thinking effort
+Medium

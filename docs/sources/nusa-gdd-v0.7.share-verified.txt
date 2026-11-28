@@ -1,0 +1,1333 @@
+Source: https://chatgpt.com/share/6ae73ea2-8824-83ec-bfbe-800bbd9d19fe?ogimg=plain
+Fetched: 2026-11-03T12:33:17.772Z
+Public HTTP 200; JSON strings decoded as data, no page scripts executed.
+
+# PROJECT NUSA
+
+Game Design Document v0.7 — MVP Implementation Specification &amp; Sprint 01
+
+(Implementation Blueprint) 31 Oktober 2026 · Kelanjutan GDD v0.6
+
+Pada v0.7, Project NUSA memasuki tahap perencanaan implementasi yang konkret. Kita akan menerjemahkan Master Architecture v0.6 menjadi fondasi aplikasi yang bisa dijalankan dan diuji, sebelum membangun sistem ekonomi, politik, dan sosial yang lebih kompleks.
+
+## 1\. Target Sprint 01 — P01 World &amp; Character Foundation
+
+## Target playable foundation
+
+Kondisi aplikasi yang harus tercapai setelah P01 selesai
+
+**Batas pengerjaan P01\:** belum ada perdagangan aktif, transaksi uang, produksi, koperasi, pemilihan kepala desa, ataupun simulasi populasi penuh. Halaman boleh menampilkan data wilayah awal, tetapi harus dibedakan dari data ekonomi yang benar-benar dihitung oleh game engine.
+
+P01 harus menghasilkan empat fondasi utama: database terintegrasi, Go API, frontend Next.js, dan automated testing.
+
+## 2\. Technical stack yang ditetapkan
+
+| Lapisan | Teknologi | Tanggung jawab |
+|--------|--------|--------|
+| Frontend | Next.js + TypeScript | UI web, routing, i18n |
+| Authentication | Supabase Auth | Registrasi, login, token |
+| Backend | Go | Validasi identitas dan game rules |
+| Database | PostgreSQL / Supabase | Persistent game state |
+| Database driver | pgx | Koneksi dan transaksi |
+| Migration | Supabase CLI | SQL migration terversi |
+| Local environment | Docker Desktop + Supabase CLI | Database dan Auth lokal |
+| API contract | OpenAPI 3.1 | Spesifikasi komunikasi frontend/backend |
+| Deployment | Vercel + Cloud Run | Frontend dan Go API |
+
+Saya menyarankan menggunakan **Supabase CLI sebagai pengelola local development dan migration utama**, bukan mengelola dua sistem migration terpisah. Dokumentasi resminya mendukung database, Auth, dan layanan Supabase lokal melalui Docker, serta migration yang tersimpan dalam version control. citeturn359327search6turn359327search9
+
+Untuk versi dependensi, gunakan versi stabil yang kompatibel saat repository dibuat, lalu kunci melalui `go.mod` dan lockfile frontend. Jangan menggunakan tag `latest` tanpa kontrol di pipeline produksi.
+
+---
+
+## 3\. Struktur repository final P01
+
+```text
+nusa/
+├── apps/
+│   └── web/
+│       ├── src/
+│       │   ├── app/[locale]/
+│       │   │   ├── (auth)/
+│       │   │   └── (game)/
+│       │   ├── features/
+│       │   │   ├── character/
+│       │   │   └── world/
+│       │   ├── components/
+│       │   ├── lib/
+│       │   └── i18n/
+│       └── package.json
+│
+├── services/
+│   └── game/
+│       ├── cmd/api/
+│       ├── cmd/seed/
+│       ├── internal/
+│       │   ├── core/
+│       │   ├── character/
+│       │   ├── world/
+│       │   ├── residency/
+│       │   ├── auth/
+│       │   └── platform/postgres/
+│       ├── go.mod
+│       └── Dockerfile
+│
+├── supabase/
+│   ├── config.toml
+│   ├── migrations/
+│   └── seed.sql
+│
+├── specs/
+│   └── openapi/nusa-v1.yaml
+├── docs/
+│   ├── gdd/
+│   └── adr/
+├── .github/workflows/
+└── README.md
+```
+
+World, Character, dan Residency merupakan domain berbeda, tetapi pada Sprint 01 dapat diakses melalui satu Go API.
+
+Komunikasi antar-domain dilakukan melalui application services, bukan melalui HTTP antara modul di dalam backend yang sama.
+
+---
+
+## 4\. Canonical Database Schema — Sprint 01
+
+Pada v0.6 kita sudah menetapkan bahwa seluruh modul berbagi tiga entitas inti\:
+
+- `world.regions` — sumber kebenaran struktur wilayah.
+- `core.actors` — identitas pelaku dalam game.
+- `game.characters` — karakter yang dimainkan pengguna.
+
+Sementara itu, `social.residencies` menjadi sumber kebenaran tempat tinggal.
+
+### Hubungan database P01
+
+```mermaid
+
+erDiagram
+    WORLDS ||--o{ REGIONS : contains
+    WORLDS ||--o{ ACTORS : contains
+    AUTH_USERS ||--o{ CHARACTERS : owns
+    ACTORS ||--o| CHARACTERS : represents
+    CHARACTERS ||--o{ RESIDENCIES : has
+    REGIONS ||--o{ RESIDENCIES : hosts
+    REGIONS ||--o| REGION_STATES : has
+
+    WORLDS {
+      uuid id PK
+      string code UK
+      string ruleset_version
+      bigint last_tick_no
+    }
+    REGIONS {
+      uuid id PK
+      uuid world_id FK
+      uuid parent_region_id FK
+      string region_type
+      string code
+    }
+    ACTORS {
+      uuid id PK
+      uuid world_id FK
+      string kind
+    }
+    CHARACTERS {
+      uuid id PK
+      uuid auth_user_id FK
+      uuid actor_id FK
+      string display_name
+      integer level
+    }
+    RESIDENCIES {
+      uuid id PK
+      uuid character_id FK
+      uuid region_id FK
+      timestamp started_at
+      timestamp ended_at
+    }
+    REGION_STATES {
+      uuid region_id PK
+      integer npc_population
+      integer infrastructure
+    }
+```
+
+### SQL Migration P01
+
+Berikut fondasi migration untuk PostgreSQL yang dapat digunakan sebagai titik awal repository.
+
+```sql
+
+CREATE SCHEMA IF NOT EXISTS world;
+CREATE SCHEMA IF NOT EXISTS core;
+CREATE SCHEMA IF NOT EXISTS game;
+CREATE SCHEMA IF NOT EXISTS social;
+
+-- 1. World
+CREATE TABLE world.worlds (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    seed BIGINT NOT NULL,
+    ruleset_version TEXT NOT NULL DEFAULT '0.1.0',
+    epoch_at TIMESTAMPTZ NOT NULL,
+    tick_seconds INTEGER NOT NULL DEFAULT 21600
+        CHECK (tick_seconds > 0),
+    last_tick_no BIGINT NOT NULL DEFAULT 0
+        CHECK (last_tick_no >= 0),
+    status TEXT NOT NULL DEFAULT 'paused'
+        CHECK (status IN (
+            'active', 'paused', 'recovering'
+        ))
+);
+
+-- 2. Administrative Regions
+CREATE TABLE world.regions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    world_id UUID NOT NULL
+        REFERENCES world.worlds(id),
+    parent_region_id UUID,
+    code TEXT NOT NULL,
+    name TEXT NOT NULL,
+    region_type TEXT NOT NULL
+        CHECK (region_type IN (
+            'country', 'province',
+            'regency', 'city',
+            'district', 'village',
+            'urban_village'
+        )),
+    UNIQUE (world_id, id),
+    UNIQUE (world_id, code),
+    FOREIGN KEY (world_id, parent_region_id)
+        REFERENCES world.regions(world_id, id)
+);
+
+CREATE INDEX idx_regions_hierarchy
+ON world.regions(world_id, parent_region_id);
+
+-- 3. Initial Region State
+CREATE TABLE world.region_states (
+    region_id UUID PRIMARY KEY
+        REFERENCES world.regions(id),
+    npc_population INTEGER NOT NULL DEFAULT 0
+        CHECK (npc_population >= 0),
+    infrastructure SMALLINT NOT NULL DEFAULT 50
+        CHECK (infrastructure BETWEEN 0 AND 100),
+    public_services SMALLINT NOT NULL DEFAULT 50
+        CHECK (public_services BETWEEN 0 AND 100),
+    state_version BIGINT NOT NULL DEFAULT 0
+        CHECK (state_version >= 0)
+);
+
+-- 4. Shared Actor Identity
+CREATE TABLE core.actors (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    world_id UUID NOT NULL
+        REFERENCES world.worlds(id),
+    kind TEXT NOT NULL CHECK (
+        kind IN (
+            'player', 'company', 'organization',
+            'npc_household', 'npc_business',
+            'government', 'system'
+        )
+    ),
+    status TEXT NOT NULL DEFAULT 'active'
+        CHECK (status IN (
+            'active', 'suspended', 'closed'
+        )),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (world_id, id),
+    UNIQUE (world_id, id, kind)
+);
+
+-- 5. Character Identity
+CREATE TABLE game.characters (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    world_id UUID NOT NULL
+        REFERENCES world.worlds(id),
+    auth_user_id UUID NOT NULL
+        REFERENCES auth.users(id),
+    actor_id UUID NOT NULL UNIQUE,
+    actor_kind TEXT NOT NULL DEFAULT 'player'
+        CHECK (actor_kind = 'player'),
+    display_name TEXT NOT NULL
+        CHECK (
+            char_length(display_name) BETWEEN 3 AND 24
+        ),
+    name_key TEXT GENERATED ALWAYS AS (
+        lower(btrim(display_name))
+    ) STORED,
+    level INTEGER NOT NULL DEFAULT 1
+        CHECK (level >= 1),
+    experience BIGINT NOT NULL DEFAULT 0
+        CHECK (experience >= 0),
+    status TEXT NOT NULL DEFAULT 'active'
+        CHECK (status IN (
+            'active', 'suspended', 'retired'
+        )),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    UNIQUE (world_id, id),
+    UNIQUE (world_id, auth_user_id),
+    UNIQUE (world_id, name_key),
+
+    FOREIGN KEY (world_id, actor_id, actor_kind)
+        REFERENCES core.actors(world_id, id, kind)
+);
+
+-- 6. Character Residency History
+CREATE TABLE social.residencies (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    world_id UUID NOT NULL,
+    character_id UUID NOT NULL,
+    region_id UUID NOT NULL,
+    started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    ended_at TIMESTAMPTZ,
+
+    CHECK (
+        ended_at IS NULL
+        OR ended_at > started_at
+    ),
+
+    FOREIGN KEY (world_id, character_id)
+        REFERENCES game.characters(world_id, id),
+
+    FOREIGN KEY (world_id, region_id)
+        REFERENCES world.regions(world_id, id)
+);
+
+CREATE UNIQUE INDEX one_active_residency
+ON social.residencies(character_id)
+WHERE ended_at IS NULL;
+```
+
+Migration ini memastikan sebuah karakter tidak dapat menjadi aktor perusahaan, satu akun tidak dapat membuat dua karakter dalam world yang sama, dan setiap karakter hanya memiliki satu domisili aktif.
+
+Beberapa aturan lanjutan harus divalidasi di application service dan kemudian diperkuat melalui database\:
+
+- Parent wilayah harus mengikuti urutan administratif yang valid dan tidak membentuk siklus.
+- Domisili hanya boleh berupa `village` atau `urban_village`\.
+- Nama karakter harus dinormalisasi dan diperiksa terhadap karakter Unicode yang tidak diizinkan.
+- Koneksi runtime aplikasi tidak boleh memiliki hak membuat atau mengubah schema.
+- Schema sensitif tidak boleh diekspos langsung sebagai API publik.
+
+Pada P04, `npc_population` akan menjadi projection yang dihitung dari `population_cohorts`, bukan dua sumber data otoritatif yang berdiri sendiri.
+
+---
+
+## 5\. World Seed — NUSA Alpha
+
+World Seed adalah data awal untuk membuat satu dunia fiktif.
+
+## NUSA Alpha World
+
+**Negara NUSA**
+
+Root administratif · Non-playable pada MVP
+
+**Provinsi Samudra**
+
+Kabupaten Arunika
+
+**Kecamatan Cendana**
+
+---
+
+Desa Sumberjati
+
+2.500 NPC
+
+Desa Tirtaasri
+
+1.800 NPC
+
+**Kecamatan Mandala**
+
+---
+
+Desa Mekarjaya
+
+2.100 NPC
+
+Kelurahan Puspasari
+
+3.700 NPC
+
+### Parameter awal
+
+| Parameter | Nilai |
+|--------|--------|
+| World code | `NUSA_ALPHA` |
+| World seed | `20261031` |
+| Ruleset version | `0.1.0` |
+| World clock | 21.600 detik per hari simulasi |
+| Status P01 | `paused` |
+| Populasi NPC | 10.100 |
+| Pemain uji coba | 50–100 |
+| Mata uang | `NUS` — belum aktif |
+
+Kita akan membuat `seed.sql` yang idempotent, sehingga dapat dijalankan kembali pada database lokal tanpa menggandakan world dan wilayah.
+
+Contoh awal\:
+
+```sql
+
+INSERT INTO world.worlds (
+    code,
+    name,
+    seed,
+    epoch_at,
+    status
+)
+VALUES (
+    'NUSA_ALPHA',
+    'NUSA Alpha World',
+    20261031,
+    '2026-11-01T00:00:00Z',
+    'paused'
+)
+ON CONFLICT (code) DO NOTHING;
+```
+
+Untuk region, gunakan `world_id` dan parent yang dicari berdasarkan `code`, bukan UUID acak yang diketik manual. Seeding dilakukan dari root hingga desa dalam urutan hierarki yang benar.
+
+Sebaiknya `seed.sql` tidak melakukan `UPDATE` terhadap state yang sudah berubah akibat aktivitas pemain. Seed destruktif hanya boleh dijalankan pada environment lokal atau staging yang secara eksplisit di-reset.
+
+---
+
+## 6\. Character Creation — implementasi transaksi pertama
+
+Ini akan menjadi **command utama Sprint 01**\.
+
+### Create Character Workflow
+
+1. Pengguna register/login melalui Supabase Auth.
+2. Next.js memperoleh access token dan mengirim request ke Go API.
+3. Go memverifikasi JWT dan mengambil identitas user.
+4. Pemain memilih nama karakter dan desa/kelurahan.
+5. Backend memvalidasi world, nama, dan wilayah domisili.
+6. Dalam satu transaksi, backend membuat Actor, Character, dan Residency.
+7. Transaksi commit, kemudian frontend membuka Game Dashboard.
+
+### Request
+
+```http
+POST /v1/characters
+Authorization: Bearer <token>
+Idempotency-Key: <unique-request-id>
+Content-Type: application/json
+```
+
+```json
+
+{
+  "world_code": "NUSA_ALPHA",
+  "display_name": "Arga Pratama",
+  "residence_region_code": "SUMBERJATI"
+}
+```
+
+### Response
+
+```json
+
+{
+  "data": {
+    "character_id": "character-uuid",
+    "actor_id": "actor-uuid",
+    "display_name": "Arga Pratama",
+    "level": 1,
+    "world_code": "NUSA_ALPHA",
+    "residence": {
+      "code": "SUMBERJATI",
+      "name": "Desa Sumberjati"
+    }
+  }
+}
+```
+
+### Transaction boundary
+
+Ketiga insert harus berhasil bersama\:
+
+```text
+BEGIN
+  INSERT core.actors
+  INSERT game.characters
+  INSERT social.residencies
+COMMIT
+```
+
+Jika pembuatan Residency gagal, Actor dan Character juga harus dibatalkan.
+
+Identitas `auth_user_id` **tidak boleh diterima dari request body**\. Nilainya diambil dari JWT yang sudah diverifikasi.
+
+Supabase menyediakan endpoint JWKS untuk verifikasi access token yang ditandatangani dengan asymmetric signing keys. Untuk Go, implementasi harus memvalidasi signature, algoritma, issuer, audience, expiry, dan identitas user dengan benar; konfigurasi signing key lama yang menggunakan shared secret perlu jalur verifikasi yang sesuai. citeturn359327search4turn359327search12
+
+---
+
+## 7\. OpenAPI Contract — endpoint P01
+
+| Method | Endpoint | Hasil |
+|--------|--------|--------|
+| GET | `/health/live` | Status proses API |
+| GET | `/health/ready` | Kesiapan API dan dependensi wajib |
+| GET | `/v1/worlds/current` | Identitas dan clock dunia |
+| GET | `/v1/regions` | Daftar wilayah berdasarkan parent |
+| GET | `/v1/regions/{id}` | Detail wilayah |
+| GET | `/v1/regions/{id}/overview` | Statistik wilayah |
+| GET | `/v1/characters/me` | Karakter pengguna |
+| POST | `/v1/characters` | Membuat karakter |
+| GET | `/v1/dashboard` | Ringkasan karakter dan dunia |
+
+Untuk `GET /v1/characters/me`, user yang belum membuat karakter dapat menerima error `CHARACTER_NOT_CREATED`, sehingga frontend mengarahkannya ke Character Creation.
+
+### Response Dashboard
+
+```json
+
+{
+  "data": {
+    "character": {
+      "id": "character-uuid",
+      "name": "Arga Pratama",
+      "level": 1,
+      "experience": 0
+    },
+    "residence": {
+      "region_code": "SUMBERJATI",
+      "region_name": "Desa Sumberjati",
+      "district_name": "Kecamatan Cendana"
+    },
+    "world": {
+      "code": "NUSA_ALPHA",
+      "status": "paused",
+      "last_tick": 0
+    },
+    "features": {
+      "economy": false,
+      "governance": false,
+      "community": false
+    }
+  }
+}
+```
+
+P01 tidak perlu menampilkan saldo palsu seperti 2.000 NUS sebelum Economic Engine benar-benar memiliki ledger.
+
+Ketika P02 aktif, data dompet akan diperoleh dari Economy Service, bukan dari kolom baru di Character.
+
+---
+
+## 8\. Frontend — halaman Sprint 01
+
+## Player Journey P01
+
+### Frontend route map
+
+```text
+/id
+/en
+
+/[locale]/login
+/[locale]/register
+
+/[locale]/create-character
+/[locale]/choose-residence
+
+/[locale]/dashboard
+/[locale]/character
+/[locale]/world
+/[locale]/world/[regionId]
+```
+
+Dua locale yang didukung\:
+
+`id-ID` dan `en-US`, dengan `/id` dan `/en` sebagai URL prefix.
+
+Pendekatan tersebut cocok dengan internationalized routing di Next.js App Router. citeturn359327search0
+
+Kita perlu menangani tiga keadaan awal secara eksplisit: belum login, sudah login tetapi belum membuat karakter, dan sudah memiliki karakter.
+
+Jangan menganggap setiap user Supabase otomatis mempunyai karakter game.
+
+---
+
+## 9\. Local Development Setup
+
+Karena kita menggunakan Supabase Auth dan PostgreSQL, saya memilih local Supabase stack daripada mengelola PostgreSQL terpisah sekaligus menghubungkannya ke Auth cloud.
+
+### Perintah dasar
+
+```powershell
+mkdir nusa
+cd nusa
+
+git init
+
+npx supabase init
+npx supabase start
+
+npx supabase migration new p01_foundation
+```
+
+Perintah tersebut membutuhkan Supabase CLI, Node.js yang kompatibel, dan Docker Desktop yang berjalan.
+
+Setelah migration dibuat dan `seed.sql` disiapkan, database lokal dapat diuji ulang dengan\:
+
+```powershell
+npx supabase db reset
+```
+
+**Perhatian\:** perintah `db reset` bersifat destruktif terhadap database target. Untuk P01, jalankan hanya pada lingkungan lokal yang memang ditujukan bagi pengembangan. Dokumentasi Supabase juga membedakan target lokal dan project tertaut, sehingga opsi target harus diperiksa sebelum menjalankan perintah pada database remote. citeturn359327search9
+
+### Environment variables
+
+Frontend\:
+
+```dotenv
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+NEXT_PUBLIC_GAME_API_URL=
+```
+
+Backend Go\:
+
+```dotenv
+APP_ENV=local
+HTTP_PORT=8080
+DATABASE_URL=
+SUPABASE_URL=
+SUPABASE_JWT_ISSUER=
+SUPABASE_JWT_AUDIENCE=
+SUPABASE_JWKS_URL=
+DEFAULT_WORLD_CODE=NUSA_ALPHA
+ALLOWED_ORIGINS=
+```
+
+Semua variable rahasia hanya boleh berada di backend atau secret manager.
+
+Karena API Go nantinya dapat mempunyai beberapa instance Cloud Run, konfigurasi PostgreSQL connection pool perlu mempertimbangkan jumlah maksimum koneksi dari seluruh instance, bukan hanya satu proses Go. Supabase menyediakan direct connection serta beberapa mode pooling dengan karakteristik berbeda. citeturn359327search11
+
+---
+
+## 10\. Automated Test — Sprint 01
+
+| Test ID | Skenario | Kriteria sukses |
+|--------|--------|--------|
+| P01-001 | Registrasi dan login | Token valid diterima |
+| P01-002 | Membuat karakter | Actor, Character, Residency tercipta bersama |
+| P01-003 | Dua request pembuatan karakter bersamaan | Hanya satu karakter per user/world |
+| P01-004 | Nama karakter duplikat | Ditolak dengan error terstruktur |
+| P01-005 | Domisili menunjuk kecamatan | Ditolak |
+| P01-006 | Domisili berada di world lain | Ditolak |
+| P01-007 | JWT palsu atau kedaluwarsa | Ditolak |
+| P01-008 | User mencoba membaca data privat user lain | Ditolak |
+| P01-009 | Database gagal saat membuat Residency | Semua insert di-rollback |
+| P01-010 | Reset database lokal dan seed ulang | Struktur serta data awal konsisten |
+| P01-011 | Dashboard Indonesia | Label tampil dalam bahasa Indonesia |
+| P01-012 | Dashboard English | Label tampil dalam bahasa Inggris |
+| P01-013 | User tanpa karakter | Dialihkan ke alur pembuatan karakter |
+| P01-014 | Restart API | Data karakter tetap tersimpan |
+| P01-015 | Migration database dari kosong | Semua constraint dan FK valid |
+
+Pengujian integration sebaiknya menggunakan PostgreSQL sungguhan, bukan hanya mock repository. Ini penting untuk memverifikasi constraint dan transaksi yang menjadi fondasi seluruh MMORPG.
+
+## 11\. Sprint 01 — backlog implementasi
+
+## Sprint 01 Checklist
+
+/10
+
+Checklist untuk perencanaan Sprint 01. Belum terhubung ke GitHub dan belum menandakan pekerjaan yang sudah diimplementasikan.
+
+## 12\. Definition of Done — P01
+
+Milestone P01 dianggap selesai jika seluruh kondisi berikut terpenuhi\:
+
+1. Pengguna dapat membuka aplikasi NUSA melalui browser.
+2. Register dan login berjalan dengan Supabase Auth.
+3. Setiap akun dapat membuat maksimal satu karakter per world.
+4. Karakter berhasil memilih salah satu dari empat desa/kelurahan.
+5. Seluruh proses pembuatan karakter dilakukan secara atomik.
+6. Dashboard menampilkan karakter dan wilayah yang benar.
+7. Pemain dapat menjelajahi hierarki wilayah.
+8. Antarmuka mendukung bahasa Indonesia dan Inggris.
+9. API, database, dan frontend berhasil dijalankan di staging.
+10. Seluruh pengujian kritis P01 lulus tanpa pelanggaran integritas data.
+
+## 13\. Tahap berikutnya setelah P01
+
+## Project NUSA — Development Progression
+
+**P01 — World &amp; Character Foundation**
+
+Target yang dispesifikasikan dalam GDD v0.7
+
+**Rekomendasi saya\:** setelah v0.7, jangan langsung menambah fitur gameplay baru. Prioritasnya adalah mewujudkan P01 menjadi aplikasi yang benar-benar bisa dibuka dan diuji.
+
+Desain GDD v0.1 sampai v0.7 sudah cukup untuk memulai implementasi. Yang belum dilakukan adalah membuat repository, menerapkan migration, menjalankan backend, membangun halaman Next.js, dan memverifikasi seluruh proses secara end-to-end.
+
+Langkah implementasi pertama yang paling tepat adalah **membangun `P01-01` hingga `P01-05` sebagai satu vertical slice**\: pengguna login, membuat karakter, memilih domisili, dan seluruh datanya tersimpan secara konsisten di PostgreSQL.
+
+Setelah vertical slice tersebut berjalan, kita mempunyai fondasi nyata untuk mengembangkan Project NUSA menjadi MMORPG sosial, ekonomi, dan pemerintahan yang telah kita rancang.
+
+---
+
+If you want, I can:
+
+- Describe next steps to implement Character Creation endpoint
+- Explain integration of Supabase Auth with Go backend
+- Outline plan for implementing frontend routes for Sprint 01
+
+--- Technical continuation (source message) ---
+
+## 4. Canonical Database Schema — Sprint 01
+
+Pada v0.6 kita sudah menetapkan bahwa seluruh modul berbagi tiga entitas inti:
+
+- `world.regions` — sumber kebenaran struktur wilayah.
+- `core.actors` — identitas pelaku dalam game.
+- `game.characters` — karakter yang dimainkan pengguna.
+
+Sementara itu, `social.residencies` menjadi sumber kebenaran tempat tinggal.
+
+### Hubungan database P01
+
+<CodeBlock language="mermaid" model_previewable>
+erDiagram
+    WORLDS ||--o{ REGIONS : contains
+    WORLDS ||--o{ ACTORS : contains
+    AUTH_USERS ||--o{ CHARACTERS : owns
+    ACTORS ||--o| CHARACTERS : represents
+    CHARACTERS ||--o{ RESIDENCIES : has
+    REGIONS ||--o{ RESIDENCIES : hosts
+    REGIONS ||--o| REGION_STATES : has
+
+    WORLDS {
+      uuid id PK
+      string code UK
+      string ruleset_version
+      bigint last_tick_no
+    }
+    REGIONS {
+      uuid id PK
+      uuid world_id FK
+      uuid parent_region_id FK
+      string region_type
+      string code
+    }
+    ACTORS {
+      uuid id PK
+      uuid world_id FK
+      string kind
+    }
+    CHARACTERS {
+      uuid id PK
+      uuid auth_user_id FK
+      uuid actor_id FK
+      string display_name
+      integer level
+    }
+    RESIDENCIES {
+      uuid id PK
+      uuid character_id FK
+      uuid region_id FK
+      timestamp started_at
+      timestamp ended_at
+    }
+    REGION_STATES {
+      uuid region_id PK
+      integer npc_population
+      integer infrastructure
+    }
+</CodeBlock>
+
+### SQL Migration P01
+
+Berikut fondasi migration untuk PostgreSQL yang dapat digunakan sebagai titik awal repository.
+
+<CodeBlock language="sql" editable>
+CREATE SCHEMA IF NOT EXISTS world;
+CREATE SCHEMA IF NOT EXISTS core;
+CREATE SCHEMA IF NOT EXISTS game;
+CREATE SCHEMA IF NOT EXISTS social;
+
+-- 1. World
+CREATE TABLE world.worlds (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    seed BIGINT NOT NULL,
+    ruleset_version TEXT NOT NULL DEFAULT '0.1.0',
+    epoch_at TIMESTAMPTZ NOT NULL,
+    tick_seconds INTEGER NOT NULL DEFAULT 21600
+        CHECK (tick_seconds > 0),
+    last_tick_no BIGINT NOT NULL DEFAULT 0
+        CHECK (last_tick_no >= 0),
+    status TEXT NOT NULL DEFAULT 'paused'
+        CHECK (status IN (
+            'active', 'paused', 'recovering'
+        ))
+);
+
+-- 2. Administrative Regions
+CREATE TABLE world.regions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    world_id UUID NOT NULL
+        REFERENCES world.worlds(id),
+    parent_region_id UUID,
+    code TEXT NOT NULL,
+    name TEXT NOT NULL,
+    region_type TEXT NOT NULL
+        CHECK (region_type IN (
+            'country', 'province',
+            'regency', 'city',
+            'district', 'village',
+            'urban_village'
+        )),
+    UNIQUE (world_id, id),
+    UNIQUE (world_id, code),
+    FOREIGN KEY (world_id, parent_region_id)
+        REFERENCES world.regions(world_id, id)
+);
+
+CREATE INDEX idx_regions_hierarchy
+ON world.regions(world_id, parent_region_id);
+
+-- 3. Initial Region State
+CREATE TABLE world.region_states (
+    region_id UUID PRIMARY KEY
+        REFERENCES world.regions(id),
+    npc_population INTEGER NOT NULL DEFAULT 0
+        CHECK (npc_population >= 0),
+    infrastructure SMALLINT NOT NULL DEFAULT 50
+        CHECK (infrastructure BETWEEN 0 AND 100),
+    public_services SMALLINT NOT NULL DEFAULT 50
+        CHECK (public_services BETWEEN 0 AND 100),
+    state_version BIGINT NOT NULL DEFAULT 0
+        CHECK (state_version >= 0)
+);
+
+-- 4. Shared Actor Identity
+CREATE TABLE core.actors (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    world_id UUID NOT NULL
+        REFERENCES world.worlds(id),
+    kind TEXT NOT NULL CHECK (
+        kind IN (
+            'player', 'company', 'organization',
+            'npc_household', 'npc_business',
+            'government', 'system'
+        )
+    ),
+    status TEXT NOT NULL DEFAULT 'active'
+        CHECK (status IN (
+            'active', 'suspended', 'closed'
+        )),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (world_id, id),
+    UNIQUE (world_id, id, kind)
+);
+
+-- 5. Character Identity
+CREATE TABLE game.characters (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    world_id UUID NOT NULL
+        REFERENCES world.worlds(id),
+    auth_user_id UUID NOT NULL
+        REFERENCES auth.users(id),
+    actor_id UUID NOT NULL UNIQUE,
+    actor_kind TEXT NOT NULL DEFAULT 'player'
+        CHECK (actor_kind = 'player'),
+    display_name TEXT NOT NULL
+        CHECK (
+            char_length(display_name) BETWEEN 3 AND 24
+        ),
+    name_key TEXT GENERATED ALWAYS AS (
+        lower(btrim(display_name))
+    ) STORED,
+    level INTEGER NOT NULL DEFAULT 1
+        CHECK (level >= 1),
+    experience BIGINT NOT NULL DEFAULT 0
+        CHECK (experience >= 0),
+    status TEXT NOT NULL DEFAULT 'active'
+        CHECK (status IN (
+            'active', 'suspended', 'retired'
+        )),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    UNIQUE (world_id, id),
+    UNIQUE (world_id, auth_user_id),
+    UNIQUE (world_id, name_key),
+
+    FOREIGN KEY (world_id, actor_id, actor_kind)
+        REFERENCES core.actors(world_id, id, kind)
+);
+
+-- 6. Character Residency History
+CREATE TABLE social.residencies (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    world_id UUID NOT NULL,
+    character_id UUID NOT NULL,
+    region_id UUID NOT NULL,
+    started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    ended_at TIMESTAMPTZ,
+
+    CHECK (
+        ended_at IS NULL
+        OR ended_at > started_at
+    ),
+
+    FOREIGN KEY (world_id, character_id)
+        REFERENCES game.characters(world_id, id),
+
+    FOREIGN KEY (world_id, region_id)
+        REFERENCES world.regions(world_id, id)
+);
+
+CREATE UNIQUE INDEX one_active_residency
+ON social.residencies(character_id)
+WHERE ended_at IS NULL;
+</CodeBlock>
+
+Migration ini memastikan sebuah karakter tidak dapat menjadi aktor perusahaan, satu akun tidak dapat membuat dua karakter dalam world yang sama, dan setiap karakter hanya memiliki satu domisili aktif.
+
+Beberapa aturan lanjutan harus divalidasi di application service dan kemudian diperkuat melalui database:
+
+- Parent wilayah harus mengikuti urutan administratif yang valid dan tidak membentuk siklus.
+- Domisili hanya boleh berupa `village` atau `urban_village`.
+- Nama karakter harus dinormalisasi dan diperiksa terhadap karakter Unicode yang tidak diizinkan.
+- Koneksi runtime aplikasi tidak boleh memiliki hak membuat atau mengubah schema.
+- Schema sensitif tidak boleh diekspos langsung sebagai API publik.
+
+Pada P04, `npc_population` akan menjadi projection yang dihitung dari `population_cohorts`, bukan dua sumber data otoritatif yang berdiri sendiri.
+
+---
+
+## 5. World Seed — NUSA Alpha
+
+World Seed adalah data awal untuk membuat satu dunia fiktif.
+
+<box border radius="xl" padding={3} gap={2}>
+  <title size="lg">NUSA Alpha World</title>
+  <box background="surface-secondary" radius="lg" padding={3} align="center" gap={1}>
+    **Negara NUSA**
+    <text size="xs" color="secondary">Root administratif · Non-playable pada MVP</text>
+  </box>
+  <row justify="center"><icon name="arrow-down" color="tertiary"/></row>
+  <box border radius="lg" padding={3} align="center" gap={1}>
+    **Provinsi Samudra**
+    <text size="xs" color="secondary">Kabupaten Arunika</text>
+  </box>
+  <row justify="center"><icon name="arrow-down" color="tertiary"/></row>
+  <grid columns={2} gap={2}>
+    <grid-item>
+      <box background="surface-secondary" radius="lg" padding={3} gap={2}>
+        **Kecamatan Cendana**
+        <divider color="subtle"/>
+        <text size="sm">Desa Sumberjati</text>
+        <text size="xs" color="secondary">2.500 NPC</text>
+        <text size="sm">Desa Tirtaasri</text>
+        <text size="xs" color="secondary">1.800 NPC</text>
+      </box>
+    </grid-item>
+    <grid-item>
+      <box background="surface-secondary" radius="lg" padding={3} gap={2}>
+        **Kecamatan Mandala**
+        <divider color="subtle"/>
+        <text size="sm">Desa Mekarjaya</text>
+        <text size="xs" color="secondary">2.100 NPC</text>
+        <text size="sm">Kelurahan Puspasari</text>
+        <text size="xs" color="secondary">3.700 NPC</text>
+      </box>
+    </grid-item>
+  </grid>
+</box>
+
+### Parameter awal
+
+| Parameter | Nilai |
+|---|---|
+| World code | `NUSA_ALPHA` |
+| World seed | `20261031` |
+| Ruleset version | `0.1.0` |
+| World clock | 21.600 detik per hari simulasi |
+| Status P01 | `paused` |
+| Populasi NPC | 10.100 |
+| Pemain uji coba | 50–100 |
+| Mata uang | `NUS` — belum aktif |
+
+Kita akan membuat `seed.sql` yang idempotent, sehingga dapat dijalankan kembali pada database lokal tanpa menggandakan world dan wilayah.
+
+Contoh awal:
+
+<CodeBlock language="sql" editable>
+INSERT INTO world.worlds (
+    code,
+    name,
+    seed,
+    epoch_at,
+    status
+)
+VALUES (
+    'NUSA_ALPHA',
+    'NUSA Alpha World',
+    20261031,
+    '2026-11-01T00:00:00Z',
+    'paused'
+)
+ON CONFLICT (code) DO NOTHING;
+</CodeBlock>
+
+Untuk region, gunakan `world_id` dan parent yang dicari berdasarkan `code`, bukan UUID acak yang diketik manual. Seeding dilakukan dari root hingga desa dalam urutan hierarki yang benar.
+
+Sebaiknya `seed.sql` tidak melakukan `UPDATE` terhadap state yang sudah berubah akibat aktivitas pemain. Seed destruktif hanya boleh dijalankan pada environment lokal atau staging yang secara eksplisit di-reset.
+
+---
+
+## 6. Character Creation — implementasi transaksi pertama
+
+Ini akan menjadi **command utama Sprint 01**.
+
+<box border radius="xl" padding={3} gap={2}>
+  <title size="md">Create Character Workflow</title>
+  <list marker="number" connector="solid" gap={2}>
+    <list-item>Pengguna register/login melalui Supabase Auth.</list-item>
+    <list-item>Next.js memperoleh access token dan mengirim request ke Go API.</list-item>
+    <list-item>Go memverifikasi JWT dan mengambil identitas user.</list-item>
+    <list-item>Pemain memilih nama karakter dan desa/kelurahan.</list-item>
+    <list-item>Backend memvalidasi world, nama, dan wilayah domisili.</list-item>
+    <list-item>Dalam satu transaksi, backend membuat Actor, Character, dan Residency.</list-item>
+    <list-item>Transaksi commit, kemudian frontend membuka Game Dashboard.</list-item>
+  </list>
+</box>
+
+### Request
+
+```http
+POST /v1/characters
+Authorization: Bearer <token>
+Idempotency-Key: <unique-request-id>
+Content-Type: application/json
+```
+
+<CodeBlock language="json" editable>
+{
+  "world_code": "NUSA_ALPHA",
+  "display_name": "Arga Pratama",
+  "residence_region_code": "SUMBERJATI"
+}
+</CodeBlock>
+
+### Response
+
+<CodeBlock language="json" editable>
+{
+  "data": {
+    "character_id": "character-uuid",
+    "actor_id": "actor-uuid",
+    "display_name": "Arga Pratama",
+    "level": 1,
+    "world_code": "NUSA_ALPHA",
+    "residence": {
+      "code": "SUMBERJATI",
+      "name": "Desa Sumberjati"
+    }
+  }
+}
+</CodeBlock>
+
+### Transaction boundary
+
+Ketiga insert harus berhasil bersama:
+
+```text
+BEGIN
+  INSERT core.actors
+  INSERT game.characters
+  INSERT social.residencies
+COMMIT
+```
+
+Jika pembuatan Residency gagal, Actor dan Character juga harus dibatalkan.
+
+Identitas `auth_user_id` **tidak boleh diterima dari request body**. Nilainya diambil dari JWT yang sudah diverifikasi.
+
+Supabase menyediakan endpoint JWKS untuk verifikasi access token yang ditandatangani dengan asymmetric signing keys. Untuk Go, implementasi harus memvalidasi signature, algoritma, issuer, audience, expiry, dan identitas user dengan benar; konfigurasi signing key lama yang menggunakan shared secret perlu jalur verifikasi yang sesuai. <Cite refs={["turn359327search4","turn359327search12"]}/>
+
+---
+
+## 7. OpenAPI Contract — endpoint P01
+
+| Method | Endpoint | Hasil |
+|---|---|---|
+| GET | `/health/live` | Status proses API |
+| GET | `/health/ready` | Kesiapan API dan dependensi wajib |
+| GET | `/v1/worlds/current` | Identitas dan clock dunia |
+| GET | `/v1/regions` | Daftar wilayah berdasarkan parent |
+| GET | `/v1/regions/{id}` | Detail wilayah |
+| GET | `/v1/regions/{id}/overview` | Statistik wilayah |
+| GET | `/v1/characters/me` | Karakter pengguna |
+| POST | `/v1/characters` | Membuat karakter |
+| GET | `/v1/dashboard` | Ringkasan karakter dan dunia |
+
+Untuk `GET /v1/characters/me`, user yang belum membuat karakter dapat menerima error `CHARACTER_NOT_CREATED`, sehingga frontend mengarahkannya ke Character Creation.
+
+### Response Dashboard
+
+<CodeBlock language="json" editable>
+{
+  "data": {
+    "character": {
+      "id": "character-uuid",
+      "name": "Arga Pratama",
+      "level": 1,
+      "experience": 0
+    },
+    "residence": {
+      "region_code": "SUMBERJATI",
+      "region_name": "Desa Sumberjati",
+      "district_name": "Kecamatan Cendana"
+    },
+    "world": {
+      "code": "NUSA_ALPHA",
+      "status": "paused",
+      "last_tick": 0
+    },
+    "features": {
+      "economy": false,
+      "governance": false,
+      "community": false
+    }
+  }
+}
+</CodeBlock>
+
+P01 tidak perlu menampilkan saldo palsu seperti 2.000 NUS sebelum Economic Engine benar-benar memiliki ledger.
+
+Ketika P02 aktif, data dompet akan diperoleh dari Economy Service, bukan dari kolom baru di Character.
+
+---
+
+## 8. Frontend — halaman Sprint 01
+
+<box border radius="xl" padding={3} gap={3}>
+  <title size="lg">Player Journey P01</title>
+  <grid columns={2} gap={2}>
+    {#each [
+      {n:"01",name:"Welcome",desc:"Identitas dan pengenalan dunia"},
+      {n:"02",name:"Login / Register",desc:"Supabase Authentication"},
+      {n:"03",name:"Create Character",desc:"Nama dan pengaturan karakter"},
+      {n:"04",name:"Choose Residence",desc:"Pilih desa atau kelurahan"},
+      {n:"05",name:"Dashboard",desc:"Karakter dan ringkasan wilayah"},
+      {n:"06",name:"World Explorer",desc:"Jelajahi struktur dan karakteristik wilayah"}
+    ] as p}
+      <grid-item>
+        <box border radius="lg" padding={3} gap={1}>
+          <text color="secondary" size="xs">{p.n}</text>
+          **{p.name}**
+          <text color="secondary" size="xs">{p.desc}</text>
+        </box>
+      </grid-item>
+    {/each}
+  </grid>
+</box>
+
+### Frontend route map
+
+```text
+/id
+/en
+
+/[locale]/login
+/[locale]/register
+
+/[locale]/create-character
+/[locale]/choose-residence
+
+/[locale]/dashboard
+/[locale]/character
+/[locale]/world
+/[locale]/world/[regionId]
+```
+
+Dua locale yang didukung:
+
+`id-ID` dan `en-US`, dengan `/id` dan `/en` sebagai URL prefix.
+
+Pendekatan tersebut cocok dengan internationalized routing di Next.js App Router. <Cite ref="turn359327search0"/>
+
+Kita perlu menangani tiga keadaan awal secara eksplisit: belum login, sudah login tetapi belum membuat karakter, dan sudah memiliki karakter.
+
+Jangan menganggap setiap user Supabase otomatis mempunyai karakter game.
+
+---
+
+## 9. Local Development Setup
+
+Karena kita menggunakan Supabase Auth dan PostgreSQL, saya memilih local Supabase stack daripada mengelola PostgreSQL terpisah sekaligus menghubungkannya ke Auth cloud.
+
+### Perintah dasar
+
+```powershell
+mkdir nusa
+cd nusa
+
+git init
+
+npx supabase init
+npx supabase start
+
+npx supabase migration new p01_foundation
+```
+
+Perintah tersebut membutuhkan Supabase CLI, Node.js yang kompatibel, dan Docker Desktop yang berjalan.
+
+Setelah migration dibuat dan `seed.sql` disiapkan, database lokal dapat diuji ulang dengan:
+
+```powershell
+npx supabase db reset
+```
+
+**Perhatian:** perintah `db reset` bersifat destruktif terhadap database target. Untuk P01, jalankan hanya pada lingkungan lokal yang memang ditujukan bagi pengembangan. Dokumentasi Supabase juga membedakan target lokal dan project tertaut, sehingga opsi target harus diperiksa sebelum menjalankan perintah pada database remote. <Cite ref="turn359327search9"/>
+
+### Environment variables
+
+Frontend:
+
+```dotenv
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+NEXT_PUBLIC_GAME_API_URL=
+```
+
+Backend Go:
+
+```dotenv
+APP_ENV=local
+HTTP_PORT=8080
+DATABASE_URL=
+SUPABASE_URL=
+SUPABASE_JWT_ISSUER=
+SUPABASE_JWT_AUDIENCE=
+SUPABASE_JWKS_URL=
+DEFAULT_WORLD_CODE=NUSA_ALPHA
+ALLOWED_ORIGINS=
+```
+
+Semua variable rahasia hanya boleh berada di backend atau secret manager.
+
+Karena API Go nantinya dapat mempunyai beberapa instance Cloud Run, konfigurasi PostgreSQL connection pool perlu mempertimbangkan jumlah maksimum koneksi dari seluruh instance, bukan hanya satu proses Go. Supabase menyediakan direct connection serta beberapa mode pooling dengan karakteristik berbeda. <Cite ref="turn359327search11"/>
+
+---
+
+## 10. Automated Test — Sprint 01
+
+| Test ID | Skenario | Kriteria sukses |
+|---|---|---|
+| P01-001 | Registrasi dan login | Token valid diterima |
+| P01-002 | Membuat karakter | Actor, Character, Residency tercipta bersama |
+| P01-003 | Dua request pembuatan karakter bersamaan | Hanya satu karakter per user/world |
+| P01-004 | Nama karakter duplikat | Ditolak dengan error terstruktur |
+| P01-005 | Domisili menunjuk kecamatan | Ditolak |
+| P01-006 | Domisili berada di world lain | Ditolak |
+| P01-007 | JWT palsu atau kedaluwarsa | Ditolak |
+| P01-008 | User mencoba membaca data privat user lain | Ditolak |
+| P01-009 | Database gagal saat membuat Residency | Semua insert di-rollback |
+| P01-010 | Reset database lokal dan seed ulang | Struktur serta data awal konsisten |
+| P01-011 | Dashboard Indonesia | Label tampil dalam bahasa Indonesia |
+| P01-012 | Dashboard English | Label tampil dalam bahasa Inggris |
+| P01-013 | User tanpa karakter | Dialihkan ke alur pembuatan karakter |
+| P01-014 | Restart API | Data karakter tetap tersimpan |
+| P01-015 | Migration database dari kosong | Semua constraint dan FK valid |
+
+Pengujian integration sebaiknya menggunakan PostgreSQL sungguhan, bukan hanya mock repository. Ini penting untuk memverifikasi constraint dan transaksi yang menjadi fondasi seluruh MMORPG.
+
+## 11. Sprint 01 — backlog implementasi
+
+{@body const tasks = [
+{id:"P01-01",t:"Repository & Development Environment",d:"Git, Next.js, Go modules, Supabase CLI, local environment."},
+{id:"P01-02",t:"Database Foundation",d:"World, Region, Actor, Character, Residency dan constraints."},
+{id:"P01-03",t:"NUSA Alpha Seed",d:"Satu negara root, satu provinsi, satu kabupaten, dua kecamatan, empat desa/kelurahan."},
+{id:"P01-04",t:"JWT Authentication Middleware",d:"Verifikasi token, pemetaan user, dan request context."},
+{id:"P01-05",t:"Character Creation API",d:"Validasi, transaksi, idempotency dan response."},
+{id:"P01-06",t:"World Read API",d:"World hierarchy, region detail dan overview."},
+{id:"P01-07",t:"Next.js Onboarding",d:"Register, login, character creation dan domisili."},
+{id:"P01-08",t:"Dashboard & Localization",d:"Dashboard awal, region browser, Indonesia dan Inggris."},
+{id:"P01-09",t:"Integration Testing",d:"Constraint, transaction, auth, dan concurrency tests."},
+{id:"P01-10",t:"Staging Deployment",d:"Vercel, Go API, konfigurasi environment, smoke tests."}
+]}
+{@body const [done,setDone] = DIL.useState([])}
+<box border radius="xl" padding={3} gap={3}>
+  <row justify="between" align="center">
+    <title size="lg">Sprint 01 Checklist</title>
+    <text color="secondary" weight="medium" tabularNums>{done.length}/10</text>
+  </row>
+  <box background="surface-tertiary" radius="full" height="8px" clip>
+    <box background="rgba(24,130,90,0.85)" height="100%" width={`${100*done.length/tasks.length}%`}/>
+  </box>
+  {#each tasks as task}
+    <row key={task.id} gap={2} align="start">
+      <checkbox checked={done.includes(task.id)} onChange={v=>setDone(prev=>v?[...prev,task.id]:prev.filter(x=>x!==task.id))} lineThrough={false}/>
+      <box flex="1" gap={1}>
+        **{task.id} — {task.t}**
+        <text size="sm" color="secondary">{task.d}</text>
+      </box>
+    </row>
+  {/each}
+  <caption>Checklist untuk perencanaan Sprint 01. Belum terhubung ke GitHub dan belum menandakan pekerjaan yang sudah diimplementasikan.</caption>
+</box>
+
+## 12. Definition of Done — P01
+
+Milestone P01 dianggap selesai jika seluruh kondisi berikut terpenuhi:
+
+1. Pengguna dapat membuka aplikasi NUSA melalui browser.
+2. Register dan login berjalan dengan Supabase Auth.
+3. Setiap akun dapat membuat maksimal satu karakter per world.
+4. Karakter berhasil memilih salah satu dari empat desa/kelurahan.
+5. Seluruh proses pembuatan karakter dilakukan secara atomik.
+6. Dashboard menampilkan karakter dan wilayah yang benar.
+7. Pemain dapat menjelajahi hierarki wilayah.
+8. Antarmuka mendukung bahasa Indonesia dan Inggris.
+9. API, database, dan frontend berhasil dijalankan di staging.
+10. Seluruh pengujian kritis P01 lulus tanpa pelanggaran integritas data.
+
+## 13. Tahap berikutnya setelah P01
+
+<box border radius="xl" padding={3} gap={2}>
+  <title size="lg">Project NUSA — Development Progression</title>
+  <box background="rgba(23,130,85,0.07)" border={{size:1,color:"rgba(23,130,85,0.28)"}} radius="lg" padding={3} gap={1}>
+    <row align="center" gap={2}>
+      <icon name="flag" color="success"/>
+      **P01 — World & Character Foundation**
+    </row>
+    <text size="sm" color="secondary">Target yang dispesifikasikan dalam GDD v0.7</text>
+  </box>
+  {#each [
+    {t:"P02 — Monetary & Inventory Core",d:"Wallet, ledger, barang, pekerjaan dasar"},
+    {t:"P03 — Production & Marketplace",d:"Produksi, perusahaan, order book dan perdagangan"},
+    {t:"P04 — Living World Simulation",d:"NPC, world ticks, ekonomi regional dan dynamic events"},
+    {t:"P05 — Social & Governance",d:"Organisasi, koperasi, anggaran, pembangunan, pemilihan"},
+    {t:"P06 — Closed Alpha",d:"Balancing, keamanan, moderasi, observability, 50–100 pemain"}
+  ] as p}
+    <row gap={3} align="center">
+      <icon name="circle" color="tertiary"/>
+      <box flex="1" gap={1}>
+        **{p.t}**
+        <text color="secondary" size="xs">{p.d}</text>
+      </box>
+    </row>
+  {/each}
+</box>
+
+**Rekomendasi saya:** setelah v0.7, jangan langsung menambah fitur gameplay baru. Prioritasnya adalah mewujudkan P01 menjadi aplikasi yang benar-benar bisa dibuka dan diuji.
+
+Desain GDD v0.1 sampai v0.7 sudah cukup untuk memulai implementasi. Yang belum dilakukan adalah membuat repository, menerapkan migration, menjalankan backend, membangun halaman Next.js, dan memverifikasi seluruh proses secara end-to-end.
+
+Langkah implementasi pertama yang paling tepat adalah **membangun `P01-01` hingga `P01-05` sebagai satu vertical slice**: pengguna login, membuat karakter, memilih domisili, dan seluruh datanya tersimpan secara konsisten di PostgreSQL.
+
+Setelah vertical slice tersebut berjalan, kita mempunyai fondasi nyata untuk mengembangkan Project NUSA menjadi MMORPG sosial, ekonomi, dan pemerintahan yang telah kita rancang.

@@ -1,0 +1,30 @@
+apiVersion: run.googleapis.com/v1
+kind: Job
+metadata:
+  name: nusa-scheduled-actions-staging
+spec:
+  template:
+    spec:
+      taskCount: 1
+      parallelism: 1
+      template:
+        spec:
+          serviceAccountName: NUSA_WORKER_SERVICE_ACCOUNT
+          maxRetries: 2
+          timeoutSeconds: '120'
+          containers:
+            - image: REGION-docker.pkg.dev/PROJECT/nusa/game:COMMIT_SHA
+              command: ['/nusa/worker']
+              args: ['--job=all']
+              resources:
+                limits: {cpu: '1', memory: 512Mi}
+              env:
+                - {name: NUSA_MODE, value: production}
+                - {name: NUSA_DB_MAX_CONNS, value: '6'}
+                - {name: ALLOWED_ORIGINS, value: 'https://NUSA_STAGING_WEB_DOMAIN'}
+                - {name: SUPABASE_URL, value: 'https://SUPABASE_PROJECT.supabase.co'}
+                - name: WORLD_DATABASE_URL
+                  valueFrom:
+                    secretKeyRef: {name: nusa-worker-database-url, key: latest}
+                # Add SUPABASE_BROADCAST_SECRET from Secret Manager only after
+                # private policies are installed and publisher access is reviewed.

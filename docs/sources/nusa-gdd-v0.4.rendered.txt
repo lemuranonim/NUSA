@@ -1,0 +1,3614 @@
+Game Design Document v0.4 — Political & Governance System Design
+
+Technical Design Specification
+
+Social Civilization MMORPG · Persistent World · Player-Driven Governance
+
+Government
+
+Politics
+
+Accountability
+
+Tujuan v0.4: merancang sistem pemerintahan yang dapat dijalankan pemain dan NPC, dengan jabatan, kewenangan, pemilihan, musyawarah, kebijakan, serta pengelolaan anggaran yang terhubung langsung ke World Engine v0.2 dan Economic Engine v0.3.
+
+Ada satu prinsip utama:
+
+Pemerintahan tidak boleh menjadi sekadar jabatan atau gelar. Keputusan pemerintah harus menghasilkan perubahan yang dapat dirasakan dalam kehidupan masyarakat virtual.
+
+1. Filosofi Governance System
+
+Project NUSA menggunakan konsep Player-Driven Governance with Institutional Constraints.
+
+Pemain dapat mencalonkan diri, memimpin, mengambil keputusan, bernegosiasi, dan membangun pengaruh. Namun, kekuasaan tidak bersifat absolut.
+
+Prinsip
+
+	
+
+Implementasi
+
+
+
+
+Democratic participation
+
+	
+
+Warga memiliki jalur berpartisipasi dalam keputusan publik
+
+
+
+
+Institutional authority
+
+	
+
+Setiap jabatan memiliki kewenangan dan batas wilayah
+
+
+
+
+Separation of duties
+
+	
+
+Usulan, persetujuan, pembayaran, dan audit tidak dilakukan secara bebas oleh satu aktor
+
+
+
+
+Public accountability
+
+	
+
+Anggaran, keputusan, dan hasil pembangunan dapat diperiksa
+
+
+
+
+Continuity
+
+	
+
+Pemerintahan tetap berjalan ketika pejabat pemain tidak aktif
+
+
+
+
+Political consequences
+
+	
+
+Kinerja pemerintahan memengaruhi kepercayaan masyarakat
+
+
+
+
+Fairness
+
+	
+
+Kekayaan tidak otomatis memberikan hak suara atau kewenangan tambahan
+
+Referensi struktur Indonesia
+
+Desain ini terinspirasi sistem pemerintahan Indonesia, tetapi tidak menyalin seluruh hukum secara literal.
+
+Sebagai acuan, UU Nomor 3 Tahun 2024 mengatur masa jabatan kepala desa selama delapan tahun dengan batas dua kali masa jabatan. Pada 27 Maret 2026, PP Nomor 16 Tahun 2026 mulai berlaku sebagai aturan pelaksanaan yang juga mencakup pemerintahan desa, keuangan, pembangunan, serta mekanisme pemilihan kepala desa satu calon, dan menggantikan PP Nomor 43 Tahun 2014 beserta perubahannya. 
+JDIH BPK
++1
+
+Untuk gameplay, masa jabatan akan dipercepat menjadi sekitar 90 hari nyata per periode. Itu merupakan aturan dunia fiktif, bukan representasi durasi jabatan hukum Indonesia.
+
+2. Hierarki pemerintahan Project NUSA
+
+Pemerintah Nasional
+
+Kebijakan umum dan institusi tingkat negara
+
+Future Expansion
+
+Pemerintah Provinsi
+
+Gubernur · DPRD Provinsi
+
+Pemerintah Kabupaten/Kota
+
+Bupati/Wali Kota · DPRD Kabupaten/Kota
+
+Kecamatan
+
+Camat · Koordinasi & pembinaan
+
+Desa
+
+Kepala Desa · BPD · Perangkat Desa
+
+Kelurahan
+
+Lurah · Aparatur · Komunitas
+
+Desa dan kelurahan mempunyai model kelembagaan serta keuangan yang berbeda.
+
+Perbedaan tersebut penting. Dalam sistem pemerintahan Indonesia, camat dan lurah merupakan pejabat yang diangkat, bukan dipilih melalui Pilkada. Kelurahan juga berada dalam struktur kecamatan, sehingga tidak boleh diperlakukan sama dengan desa yang memiliki pemerintahan dan pengelolaan keuangan desa sendiri. 
+Database Peraturan | JDIH BPK
++1
+
+Model jabatan dalam game
+
+Wilayah
+
+	
+
+Jabatan utama
+
+	
+
+Cara memperoleh
+
+	
+
+Aktivasi
+
+
+
+
+RT/RW
+
+	
+
+Pengurus komunitas
+
+	
+
+Pemilihan/penetapan warga dalam game
+
+	
+
+V1
+
+
+
+
+Desa
+
+	
+
+Kepala Desa
+
+	
+
+Pemilihan warga
+
+	
+
+MVP
+
+
+
+
+Desa
+
+	
+
+Perangkat Desa
+
+	
+
+Pengangkatan sesuai aturan jabatan
+
+	
+
+MVP terbatas
+
+
+
+
+Desa
+
+	
+
+BPD
+
+	
+
+Pemilihan/seleksi representatif dalam game
+
+	
+
+MVP sederhana
+
+
+
+
+Kelurahan
+
+	
+
+Lurah
+
+	
+
+Pengangkatan administratif
+
+	
+
+NPC pada MVP
+
+
+
+
+Kecamatan
+
+	
+
+Camat
+
+	
+
+Pengangkatan administratif
+
+	
+
+NPC pada MVP
+
+
+
+
+Kabupaten/Kota
+
+	
+
+Bupati/Wali Kota
+
+	
+
+Pemilihan daerah
+
+	
+
+V2
+
+
+
+
+Kabupaten/Kota
+
+	
+
+DPRD
+
+	
+
+Pemilihan perwakilan
+
+	
+
+V2
+
+
+
+
+Provinsi
+
+	
+
+Gubernur
+
+	
+
+Pemilihan daerah
+
+	
+
+V3
+
+
+
+
+Provinsi
+
+	
+
+DPRD
+
+	
+
+Pemilihan perwakilan
+
+	
+
+V3
+
+MVP akan mengaktifkan pemerintahan desa terlebih dahulu, sementara pemerintah tingkat kecamatan dan kabupaten menjalankan fungsi pengawasan dasar melalui NPC.
+
+Dua jenis status jabatan
+
+Political Office: jabatan yang diperoleh melalui proses politik atau pemilihan, memiliki masa jabatan dan pergantian periodik.
+
+Administrative Office: jabatan yang diisi melalui pengangkatan, kompetensi, atau mekanisme kepegawaian.
+
+Ini memungkinkan pengembangan jalur karier pemerintahan yang berbeda dari jalur politik.
+
+3. Government Roles & Permission System
+
+Kita tidak boleh menggunakan pendekatan sederhana seperti:
+
+Plain text
+is_admin = true
+
+untuk menentukan apakah seorang pemain memiliki kewenangan pemerintahan.
+
+Saya merekomendasikan Scoped Role-Based Access Control (Scoped RBAC) yang memeriksa:
+
+Identitas karakter.
+
+Jabatan aktif.
+
+Wilayah kewenangan.
+
+Jenis tindakan.
+
+Masa berlaku jabatan.
+
+Status penangguhan dan konflik kepentingan.
+
+Aturan persetujuan yang diperlukan.
+
+Matriks kewenangan MVP
+
+Tindakan
+
+	
+
+Warga
+
+	
+
+BPD
+
+	
+
+Kepala Desa
+
+	
+
+Bendahara
+
+	
+
+Pengawas
+
+
+
+
+Mengajukan aspirasi
+
+	
+
+Ya
+
+	
+
+Ya
+
+	
+
+Ya
+
+	
+
+Ya
+
+	
+
+Ya
+
+
+
+
+Memberi masukan
+
+	
+
+Ya
+
+	
+
+Ya
+
+	
+
+Ya
+
+	
+
+Ya
+
+	
+
+Ya
+
+
+
+
+Mengajukan rancangan anggaran
+
+	
+
+Tidak
+
+	
+
+Usulan
+
+	
+
+Ya
+
+	
+
+Penyusunan teknis
+
+	
+
+Tidak
+
+
+
+
+Menyetujui rancangan kebijakan desa
+
+	
+
+Tidak
+
+	
+
+Ya
+
+	
+
+Sesuai prosedur
+
+	
+
+Tidak
+
+	
+
+Tidak
+
+
+
+
+Mengotorisasi proyek disetujui
+
+	
+
+Tidak
+
+	
+
+Tidak
+
+	
+
+Ya
+
+	
+
+Tidak
+
+	
+
+Tidak
+
+
+
+
+Melaksanakan pembayaran sah
+
+	
+
+Tidak
+
+	
+
+Tidak
+
+	
+
+Tidak
+
+	
+
+Ya
+
+	
+
+Tidak
+
+
+
+
+Melakukan pemeriksaan
+
+	
+
+Terbatas
+
+	
+
+Pengawasan
+
+	
+
+Terbatas
+
+	
+
+Tidak
+
+	
+
+Ya
+
+
+
+
+Melihat laporan keuangan publik
+
+	
+
+Ya
+
+	
+
+Ya
+
+	
+
+Ya
+
+	
+
+Ya
+
+	
+
+Ya
+
+Untuk MVP, BPD dapat disederhanakan sebagai lembaga yang menilai dan menyetujui proposal tertentu. Ini terinspirasi fungsi BPD dalam pembahasan kebijakan, penyaluran aspirasi, dan pengawasan, tetapi bukan representasi lengkap prosedur hukum Indonesia. 
+JDIH BPK
+
+Contoh permission keys
+YAML
+governance_permissions:
+  - governance.proposal.create
+  - governance.proposal.review
+  - governance.deliberation.participate
+  - governance.deliberation.vote
+  - governance.budget.draft
+  - governance.budget.approve
+  - governance.project.authorize
+  - governance.payment.execute
+  - governance.audit.read
+  - governance.audit.investigate
+  - governance.office.appoint
+  - governance.office.suspend
+
+Setiap permission selalu diperiksa terhadap region_id, tidak hanya berdasarkan nama role.
+
+Contoh:
+
+Seorang Kepala Desa Sumberjati boleh mengotorisasi proyek yang telah disetujui di Sumberjati, tetapi tidak mempunyai kewenangan melakukan pembayaran dari kas Desa Tirtaasri.
+
+Aturan pemisahan tugas
+
+Satu orang tidak boleh menjalankan seluruh tahapan keuangan publik tanpa pemeriksaan independen.
+
+Sebagai contoh:
+
+Public Spending Authorization
+
+Penyusun: membuat rancangan proyek dan anggaran.
+
+Lembaga persetujuan: mengevaluasi dan menyetujui anggaran.
+
+Pejabat pelaksana: mengotorisasi pekerjaan sesuai keputusan.
+
+Bendahara: melakukan pembayaran dari komitmen sah.
+
+Pengawas: memeriksa transaksi, hasil pekerjaan, dan konflik kepentingan.
+
+Jika jumlah pemain aktif terlalu sedikit, peran pengendalian yang kosong diisi oleh NPC administratif berdasarkan aturan. Sistem tidak boleh mengizinkan kepala desa mengangkat akun keduanya sebagai bendahara lalu menyetujui pembayaran kepada dirinya sendiri.
+
+4. Political Career & Leadership System
+
+Politik tidak boleh menjadi satu-satunya jalur kemajuan karakter.
+
+Saya menyarankan tiga jalur berbeda yang dapat saling berhubungan.
+
+Social Path
+
+Warga → Pengurus Organisasi → Tokoh Masyarakat
+
+Political Path
+
+Warga → Calon → Kepala Desa → Pemimpin Daerah
+
+Civil Service Path
+
+Staf → Administrator → Pejabat Wilayah
+
+Sistem ini memberi peluang bagi pemain yang menyukai pengembangan karier, tetapi tidak tertarik mengikuti kontestasi politik.
+
+Atribut kepemimpinan
+
+Atribut
+
+	
+
+Deskripsi
+
+
+
+
+Public Reputation
+
+	
+
+Reputasi berdasarkan kontribusi dan perilaku
+
+
+
+
+Administrative Competence
+
+	
+
+Kemampuan menyelesaikan tugas pemerintahan
+
+
+
+
+Leadership Experience
+
+	
+
+Pengalaman mengelola organisasi dan kebijakan
+
+
+
+
+Community Trust
+
+	
+
+Kepercayaan masyarakat terhadap karakter
+
+
+
+
+Governance Record
+
+	
+
+Riwayat kinerja saat menjabat
+
+
+
+
+Integrity Record
+
+	
+
+Riwayat kepatuhan dan temuan pelanggaran dalam game
+
+Atribut tersebut tidak boleh dijual menggunakan uang nyata maupun langsung dikonversi dari kekayaan virtual.
+
+Kandidat kaya boleh memiliki sumber daya untuk aktivitas kampanye yang sah dalam game, tetapi tidak bisa membeli suara atau meningkatkan reputasi secara instan.
+
+5. Election System — pemilihan kepala desa
+
+Untuk MVP, pemilihan kepala desa adalah mekanisme politik utama yang benar-benar dimainkan.
+
+Pada NUSA Alpha terdapat tiga desa dan satu kelurahan. Artinya, kita dapat membuka tiga kontestasi kepala desa, sementara lurah Puspasari tetap diangkat secara administratif.
+
+A. Election lifecycle
+Village Election Lifecycle
+
+Registration
+
+Kandidat mendaftar dan sistem memvalidasi kelayakan.
+
+Candidate Verification
+
+Kandidat yang memenuhi aturan memperoleh status resmi.
+
+Campaign
+
+Kandidat mempublikasikan program, melakukan kegiatan, dan berinteraksi dengan warga.
+
+Voting
+
+Warga yang memenuhi syarat memilih satu kandidat.
+
+Tally & Certification
+
+Hasil suara pemain dan populasi NPC dihitung, kemudian hasil disahkan oleh sistem.
+
+Office Transition
+
+Pejabat baru menerima kewenangan. Riwayat, anggaran, kontrak, dan kewajiban sebelumnya tetap berlaku.
+
+B. Contoh kalender pemilihan
+
+Tahap
+
+	
+
+Durasi nyata
+
+
+
+
+Pendaftaran
+
+	
+
+7 hari
+
+
+
+
+Verifikasi dan kampanye
+
+	
+
+7 hari
+
+
+
+
+Pemungutan suara
+
+	
+
+2 hari
+
+
+
+
+Penghitungan dan transisi
+
+	
+
+1 hari
+
+
+
+
+Total siklus pemilihan
+
+	
+
+17 hari
+
+Pemilihan dijadwalkan menjelang berakhirnya masa jabatan 90 hari, bukan menambah 17 hari pada masa jabatan yang telah selesai.
+
+Pemerintahan terus berjalan selama pemilihan. Setelah masa jabatan berakhir, otoritas berpindah ke pengganti sah atau pejabat sementara.
+
+C. Persyaratan kandidat
+
+Untuk tahap pengembangan, contoh aturan yang dapat dikonfigurasi:
+
+YAML
+candidate_eligibility:
+  min_account_age_days: 14
+  min_residency_days: 14
+  min_character_level: 5
+  max_office_terms: 2
+  requires_active_account: true
+  active_major_offices_allowed: 1
+  must_have_no_active_sanction: true
+
+Syarat ini adalah aturan permainan, bukan persyaratan hukum Indonesia.
+
+Untuk closed alpha, usia akun dan domisili dapat dipersingkat melalui ruleset khusus agar penguji tidak harus bermain selama dua minggu sebelum mencoba pemilihan.
+
+Pemain hanya boleh memiliki satu hak suara dan satu identitas karakter elektoral yang berlaku dalam sebuah world.
+
+D. Sistem suara pemain + populasi NPC
+
+Ini salah satu rancangan paling penting dalam Project NUSA.
+
+Jika sebuah desa mempunyai 2.500 NPC tetapi hanya 15 pemain aktif, hasil pemilihan tidak boleh ditentukan oleh satu akun baru. Namun, suara pemain tetap harus terasa berarti.
+
+Saya merekomendasikan Adaptive Hybrid Voting.
+
+Ada dua komponen hasil:
+
+Player Vote Share: proporsi suara dari pemain yang memenuhi syarat.
+
+NPC Vote Share: proporsi simulasi pilihan populasi NPC berdasarkan kondisi masyarakat dan program kandidat.
+
+Bobot akhir pemain bertambah seiring jumlah pemilih aktif dan terverifikasi, dengan batas maksimum.
+
+𝑤
+𝑝
+=
+0.40
+×
+min
+⁡
+(
+1
+,
+𝑁
+20
+)
+w
+p
+	​
+
+=0.40×min(1,
+20
+N
+	​
+
+)
+𝑆
+𝑐
+𝑜
+𝑟
+𝑒
+𝑐
+=
+𝑤
+𝑝
+𝑃
+𝑐
++
+(
+1
+−
+𝑤
+𝑝
+)
+𝑁
+𝑐
+Score
+c
+	​
+
+=w
+p
+	​
+
+P
+c
+	​
+
++(1−w
+p
+	​
+
+)N
+c
+	​
+
+
+Keterangan:
+
+𝑁
+N: jumlah pemilih pemain yang sah dan memenuhi syarat.
+
+𝑃
+𝑐
+P
+c
+	​
+
+: proporsi suara pemain untuk kandidat 
+𝑐
+c.
+
+𝑁
+𝑐
+N
+c
+	​
+
+: proporsi suara NPC untuk kandidat 
+𝑐
+c.
+
+𝑤
+𝑝
+w
+p
+	​
+
+: bobot suara pemain, maksimum 40%.
+
+Contoh pemilihan dengan 24 pemilih pemain:
+
+Election Balancing Simulator
+Illustrative
+
+Suara pemain untuk Kandidat A
+
+14 dari 24
+
+Persentase suara NPC untuk Kandidat A
+
+45%
+
+Kandidat A
+
+50.3%
+
+Kandidat B
+
+49.7%
+
+Pemenang simulasi
+
+Kandidat A
+
+Bobot pemain 40% · Bobot NPC 60%
+
+Model balancing dua kandidat. Nilai ini tidak dihitung dari pemilih nyata dan tidak menentukan hasil election game yang sebenarnya.
+
+Model tersebut masih harus diuji terhadap risiko manipulasi dan rasa keadilan pemain. Bobot 40% bukan angka final.
+
+Saya menyarankan agar aturan penghitungan, ambang kelayakan, dan formula NPC dipublikasikan sebelum periode pemilihan dibuka.
+
+E. Bagaimana NPC menentukan pilihan?
+
+NPC tidak mengikuti pesan kampanye bebas menggunakan AI generatif.
+
+Masing-masing kandidat memiliki penilaian berdasarkan variabel yang dapat dihitung:
+
+𝑈
+𝑐
+=
+0.30
+𝑅
++
+0.25
+𝐺
++
+0.25
+𝑀
++
+0.20
+𝐶
+U
+c
+	​
+
+=0.30R+0.25G+0.25M+0.20C
+
+Dengan:
+
+𝑅
+R: reputasi kandidat di wilayah tersebut.
+
+𝐺
+G: rekam jejak tata kelola.
+
+𝑀
+M: kesesuaian program terhadap kebutuhan masyarakat.
+
+𝐶
+C: keterlibatan dalam kegiatan komunitas.
+
+Untuk kandidat baru, rekam jejak pemerintahan menggunakan nilai dasar netral, bukan otomatis nol.
+
+Penilaian harus disesuaikan dengan preferensi masing-masing cohort NPC. Petani dapat lebih memperhatikan irigasi dan harga pangan, sedangkan pekerja industri bisa lebih memperhatikan lapangan kerja.
+
+Nilai utilitas diubah menjadi probabilitas melalui fungsi normalisasi, dengan tingkat variasi deterministik yang dikendalikan seed dunia dan ruleset.
+
+NPC tidak boleh otomatis memilih petahana. Kinerja buruk harus benar-benar memengaruhi kemungkinan terpilih kembali.
+
+F. Anti-manipulation
+
+Pengamanan utama mencakup masa minimal akun, domisili yang memenuhi syarat, daftar pemilih yang dibekukan ketika pemungutan suara dimulai, satu suara per karakter yang memenuhi syarat, serta sistem deteksi akun ganda.
+
+Identitas pemilih, alamat IP, dan informasi keamanan tidak boleh ditampilkan kepada kandidat atau pemain lain.
+
+Pilihan suara disimpan dalam data terbatas dan hasil publik hanya menyajikan agregat. Untuk MVP, kerahasiaannya dirancang dari pemain lain dan pejabat game; privasi kriptografis dari administrator database belum menjadi klaim sistem.
+
+Jika jumlah kandidat tidak memadai, pemilihan dapat diperpanjang sekali menurut ruleset, kemudian pemerintahan dijalankan sementara oleh NPC sampai proses berikutnya. Kasus kandidat tunggal tidak otomatis memberikan kemenangan.
+
+6. Musyawarah, Aspirasi & Public Policy System
+
+Politik dalam Project NUSA tidak hanya berlangsung saat pemilihan.
+
+Justru gameplay pemerintahan sehari-hari berasal dari perdebatan prioritas, pengambilan keputusan, dan pelaksanaan kebijakan.
+
+Saya mengusulkan tiga mekanisme partisipasi.
+
+Mekanisme
+
+	
+
+Fungsi
+
+
+
+
+Aspirasi Warga
+
+	
+
+Pemain mengusulkan kebutuhan atau menyampaikan masalah wilayah
+
+
+
+
+Musyawarah
+
+	
+
+Forum mempertimbangkan usulan, dampak, dan prioritas
+
+
+
+
+Kebijakan Publik
+
+	
+
+Keputusan sah yang mengubah aturan atau kondisi wilayah
+
+A. Proposal lifecycle
+Public Proposal Workflow
+
+Draft
+
+Warga atau pejabat menyiapkan usulan dari template yang tersedia.
+
+Submitted
+
+Usulan dikirim dan masuk antrean pemeriksaan.
+
+Screening
+
+Sistem memvalidasi kelayakan, kewenangan wilayah, dan persyaratan dasar.
+
+Deliberation
+
+Lembaga berwenang dan masyarakat memberikan masukan atau suara sesuai aturan proposal.
+
+Decision
+
+Usulan disetujui, ditolak, atau dikembalikan untuk revisi.
+
+Execution
+
+Kebijakan dijadwalkan berlaku, atau proyek masuk proses pendanaan dan pengerjaan.
+
+Evaluation
+
+Hasil dibandingkan dengan target dan dicatat dalam histori pemerintahan.
+
+Proposal dan proyek harus mempunyai status terpisah. Sebuah proposal yang sudah disetujui belum tentu proyeknya telah didanai atau selesai.
+
+B. Mekanisme musyawarah MVP
+
+Untuk menjaga proses tidak terlalu kompleks, saya menyarankan satu BPD sederhana yang terdiri dari tiga kursi per desa.
+
+Kursi dapat diisi pemain yang memenuhi syarat atau NPC representatif.
+
+Aturan awal:
+
+Minimal dua dari tiga kursi berpartisipasi agar forum sah.
+
+Persetujuan keputusan biasa membutuhkan mayoritas suara sah.
+
+Jika hasil seri atau tidak memenuhi kuorum, keputusan ditunda.
+
+NPC pengisi kursi mengevaluasi proposal menggunakan kebutuhan dan kondisi wilayah.
+
+Kepala desa tidak mempunyai hak mengesahkan proposal yang memerlukan persetujuan BPD secara sepihak.
+
+Aturan ini adalah simplifikasi untuk gameplay. Pada versi berikutnya, kita bisa membangun tata cara musyawarah yang lebih lengkap serta perwakilan berdasarkan wilayah atau komunitas.
+
+C. Policy Templates
+
+Saya menyarankan kebijakan penting tidak menerima formula bebas yang ditulis pemain.
+
+Gunakan template dengan parameter dalam batas yang telah divalidasi.
+
+Policy
+
+	
+
+Parameter
+
+	
+
+Dampak
+
+
+
+
+Agricultural Support
+
+	
+
+Nilai dukungan, durasi
+
+	
+
+Menurunkan biaya tertentu bagi petani yang memenuhi syarat
+
+
+
+
+Market Fee Adjustment
+
+	
+
+Tarif dalam batas yang diizinkan
+
+	
+
+Mengubah penerimaan pasar dan biaya perdagangan
+
+
+
+
+Public Employment
+
+	
+
+Anggaran, jumlah pekerjaan
+
+	
+
+Membuka pekerjaan publik berbayar
+
+
+
+
+Infrastructure Priority
+
+	
+
+Jenis proyek dan lokasi
+
+	
+
+Mengatur prioritas pembangunan
+
+
+
+
+Community Development
+
+	
+
+Anggaran dan sasaran
+
+	
+
+Meningkatkan layanan atau partisipasi masyarakat
+
+Contoh konfigurasi:
+
+YAML
+
+policy:
+  code: MARKET_FEE_ADJUSTMENT
+  version: 1
+  allowed_region_type: village
+
+  parameters:
+    market_fee_rate:
+      min: 0.0075
+      max: 0.0125
+      default: 0.0100
+
+  constraints:
+    requires_approval: true
+    min_duration_ticks: 8
+    max_duration_ticks: 40
+    cooldown_ticks: 8
+
+  effect:
+    target: economy.market_fee_rate
+    scope: local_market
+
+
+Kebijakan tersebut tidak menciptakan uang. Ia hanya mengubah bagian dari nilai transaksi yang dialokasikan kepada penjual dan kas pemerintah, sebagaimana Economic Design v0.3.
+
+Untuk MVP, saya bahkan akan membatasi kebijakan yang mengubah tarif pasar hingga simulasi ekonomi terbukti stabil.
+
+D. Policy precedence
+
+Ketika kebijakan pemerintah desa, kabupaten, dan provinsi nantinya berjalan bersamaan, kita membutuhkan aturan prioritas.
+
+Saya menyarankan:
+
+World Ruleset → Regional Delegation → Local Policy
+
+Aturan lokal hanya boleh mengubah parameter yang secara eksplisit dapat didelegasikan oleh tingkat di atasnya.
+
+Contoh, jika tarif pasar lokal boleh berada di antara 0,75% hingga 1,25%, kepala desa tidak bisa tiba-tiba menetapkannya menjadi 30%.
+
+Setiap kebijakan mempunyai effective_tick, expires_tick jika sementara, ruleset_version, dan catatan persetujuan.
+
+Perubahan kebijakan tidak berlaku mundur pada transaksi yang sudah selesai.
+
+7. Government Budget & Public Finance
+
+Bagian ini harus menggunakan fondasi double-entry ledger yang telah ditetapkan pada GDD v0.3.
+
+Kas pemerintah adalah uang sungguhan dalam game, bukan angka anggaran dekoratif.
+
+A. Struktur anggaran
+
+Satu periode fiskal dapat memiliki beberapa kategori:
+
+Kategori
+
+	
+
+Contoh penggunaan
+
+
+
+
+Infrastructure
+
+	
+
+Jalan, irigasi, pasar, fasilitas umum
+
+
+
+
+Public Services
+
+	
+
+Layanan masyarakat dan fasilitas dasar
+
+
+
+
+Economic Development
+
+	
+
+Pelatihan, program pertanian, dukungan usaha
+
+
+
+
+Administration
+
+	
+
+Biaya operasional pelayanan dan aparatur
+
+
+
+
+Emergency Reserve
+
+	
+
+Respons event bencana dan kebutuhan mendesak
+
+Untuk MVP, desa memiliki alokasi anggaran sendiri. Sedangkan kegiatan kelurahan dibiayai sebagai alokasi belanja dari pemerintahan kabupaten/kota, bukan menggunakan model kas desa yang identik.
+
+B. Contoh anggaran Desa Sumberjati
+Simulasi Anggaran Desa
+
+Alokasi 100.000 NUS · contoh gameplay
+
+Infrastruktur
+
+40.000 NUS
+
+Pertanian & ekonomi
+
+30.000 NUS
+
+Layanan & cadangan
+
+30.000 NUS
+
+Total teralokasi
+
+100.000 NUS
+
+Simulasi interaktif perencanaan alokasi; tidak mengubah kas, membuat komitmen belanja, atau memulai proyek.
+C. Budget lifecycle
+
+Draft Budget — rancangan pembagian dana
+
+Approved Budget — mendapatkan persetujuan sah
+
+Committed Budget — dana dialokasikan untuk kewajiban
+
+Disbursement — pembayaran berdasarkan hasil yang diverifikasi
+
+Audit & Reporting — pemeriksaan dan pertanggungjawaban
+
+Persetujuan anggaran tidak menambah uang dalam kas. Persetujuan hanya memberikan otorisasi untuk menggunakan dana yang tersedia.
+
+D. Budget invariant
+
+Untuk setiap kategori anggaran:
+
+𝐴
+𝑣
+𝑎
+𝑖
+𝑙
+𝑎
+𝑏
+𝑙
+𝑒
+𝐴
+𝑝
+𝑝
+𝑟
+𝑜
+𝑝
+𝑟
+𝑖
+𝑎
+𝑡
+𝑖
+𝑜
+𝑛
+=
+𝐴
+𝑢
+𝑡
+ℎ
+𝑜
+𝑟
+𝑖
+𝑧
+𝑒
+𝑑
+−
+𝑆
+𝑝
+𝑒
+𝑛
+𝑡
+−
+𝑂
+𝑢
+𝑡
+𝑠
+𝑡
+𝑎
+𝑛
+𝑑
+𝑖
+𝑛
+𝑔
+𝐶
+𝑜
+𝑚
+𝑚
+𝑖
+𝑡
+𝑚
+𝑒
+𝑛
+𝑡
+𝑠
+AvailableAppropriation=Authorized−Spent−OutstandingCommitments
+
+Sedangkan likuiditas kas harus diperiksa secara terpisah.
+
+Contoh:
+
+Parameter
+
+	
+
+NUS
+
+
+
+
+Pagu anggaran disetujui
+
+	
+
+100.000
+
+
+
+
+Sudah dibelanjakan
+
+	
+
+20.000
+
+
+
+
+Komitmen belum dibayar
+
+	
+
+30.000
+
+
+
+
+Sisa pagu yang dapat dikomitmenkan
+
+	
+
+50.000
+
+
+
+
+Total saldo kas, termasuk dana terkunci
+
+	
+
+85.000
+
+
+
+
+Dana terkunci untuk komitmen
+
+	
+
+30.000
+
+
+
+
+Kas bebas
+
+	
+
+55.000
+
+Maka kewajiban baru maksimum adalah nilai terendah antara sisa pagu dan kas bebas, yaitu 50.000 NUS.
+
+Dana komitmen yang sudah dipindahkan ke escrow tidak boleh dikurangi untuk kedua kalinya dari saldo kas bebas.
+
+Aturan wajib: jangan mengizinkan proyek yang telah disetujui membelanjakan uang tanpa melalui Budget Service dan Ledger Service.
+
+8. Public Project & Procurement System
+
+Proyek pembangunan adalah penghubung langsung antara Governance Engine, Economic Engine, dan World Engine.
+
+Contoh: pembangunan jalan Desa Sumberjati
+ROAD_UPGRADE_01
+
+Anggaran maksimum
+
+50.000 NUS
+
+Material	40 LUMBER
+Peralatan	20 TOOLS
+Tenaga kerja	80 labor units
+Target	Peningkatan kapasitas/kualitas jalan
+
+Hasil setelah pekerjaan benar-benar selesai
+
+Kualitas rute meningkat dan biaya distribusi dihitung ulang.
+
+Perdagangan antardaerah dapat menjadi lebih efisien.
+
+Lapangan kerja muncul selama konstruksi berlangsung.
+
+Project lifecycle
+
+proposed → approved → funded → procurement → construction → verification → completed
+
+Cabang tambahan: rejected, suspended, cancelled, failed.
+
+Dana proyek yang dibatalkan dikembalikan sesuai pengeluaran yang sudah terjadi. Barang atau pekerjaan yang telah diterima tidak boleh dihapus dari histori demi membatalkan transaksi keuangan.
+
+Procurement rules MVP
+
+Saya menyarankan proses pengadaan sederhana:
+
+Pemerintah menentukan kebutuhan barang/jasa dan batas harga.
+
+Penyedia yang memenuhi syarat dapat mengajukan penawaran.
+
+Sistem memvalidasi stok, kapasitas, kepemilikan, dan kelayakan.
+
+Pemenang dipilih berdasarkan aturan objektif yang telah dipublikasikan, misalnya harga valid terendah dengan syarat kualitas yang sama.
+
+Kontrak dan dana dikomitmenkan secara atomik.
+
+Pembayaran diproses setelah barang/pekerjaan diterima sesuai kontrak.
+
+Untuk MVP yang masih sepi, NPC dapat berfungsi sebagai penyedia barang dan jasa dasar dengan stok, kapasitas, serta kas yang nyata.
+
+Conflict of Interest
+
+Sistem perlu mendeteksi hubungan antara pejabat pengambil keputusan dan perusahaan peserta pengadaan.
+
+Contoh:
+
+YAML
+procurement_integrity:
+  prevent_self_approval: true
+  require_ownership_disclosure: true
+  prohibit_direct_self_award: true
+  require_separate_payment_authority: true
+  audit_all_contract_changes: true
+
+Riwayat kepemilikan juga perlu dilacak. Menjual perusahaan sesaat sebelum menyetujui kontrak tidak boleh otomatis menghapus seluruh risiko konflik kepentingan.
+
+Untuk MVP, kita tidak perlu menciptakan sistem peradilan kompleks. Cukup dengan pencegahan, audit, penangguhan transaksi bermasalah, dan peninjauan administratif oleh sistem.
+
+9. Public Trust, Political Consequences & Social Stability
+
+Kinerja pemerintahan harus berdampak pada kehidupan wilayah, bukan hanya memberikan poin prestasi kepada pejabat.
+
+A. Government Performance Index
+
+Saya mengusulkan indikator kinerja gabungan:
+
+𝐺
+𝑃
+𝐼
+=
+0.30
+𝑊
++
+0.25
+𝑃
++
+0.25
+𝐵
++
+0.20
+𝐼
+GPI=0.30W+0.25P+0.25B+0.20I
+
+Dengan:
+
+𝑊
+W: skor kesejahteraan wilayah.
+
+𝑃
+P: penyelesaian proyek yang berkualitas dan tepat sasaran.
+
+𝐵
+B: kepatuhan anggaran dan pelaporan.
+
+𝐼
+I: integritas serta kemampuan merespons kebutuhan masyarakat.
+
+Skor berkisar 0–100. Untuk pemerintahan baru, metrik yang belum memiliki data menggunakan baseline netral agar tidak menghukum pejabat sebelum sempat bekerja.
+
+B. Community Trust
+
+Kepercayaan masyarakat dapat dihitung:
+
+𝑇
+𝑟
+𝑢
+𝑠
+𝑡
+𝑡
++
+1
+=
+clamp
+⁡
+(
+0.8
+𝑇
+𝑟
+𝑢
+𝑠
+𝑡
+𝑡
++
+0.2
+𝐺
+𝑃
+𝐼
+𝑡
+−
+𝑃
+𝑒
+𝑛
+𝑎
+𝑙
+𝑡
+𝑦
+𝑡
+,
+0
+,
+100
+)
+Trust
+t+1
+	​
+
+=clamp(0.8Trust
+t
+	​
+
++0.2GPI
+t
+	​
+
+−Penalty
+t
+	​
+
+,0,100)
+
+Penalty berasal dari pelanggaran terkonfirmasi atau kejadian yang mempunyai dampak langsung menurut ruleset, bukan rumor pemain yang belum diverifikasi.
+
+Perubahan trust maksimum per tick juga perlu dibatasi agar satu proyek kecil tidak langsung mengubah reputasi pemerintah secara ekstrem.
+
+C. Dampak trust pada gameplay
+
+Kondisi
+
+	
+
+Konsekuensi
+
+
+
+
+Trust tinggi
+
+	
+
+NPC lebih menerima kebijakan dan program yang relevan
+
+
+
+
+Trust sedang
+
+	
+
+Respons mengikuti manfaat nyata dan kebutuhan kelompok
+
+
+
+
+Trust rendah
+
+	
+
+Musyawarah lebih sulit, kritik dan tuntutan evaluasi meningkat
+
+
+
+
+Kinerja buruk berulang
+
+	
+
+Dukungan terhadap petahana dapat menurun
+
+
+
+
+Krisis berkepanjangan
+
+	
+
+Muncul event sosial atau proses pengawasan tambahan
+
+Kepercayaan rendah tidak boleh otomatis mengakibatkan NPC melakukan tindakan tidak masuk akal. NPC tetap menggunakan preferensi, kondisi ekonomi, dan aturan peristiwa yang telah ditentukan.
+
+D. Janji kampanye
+
+Janji kampanye dapat menjadi fitur yang menarik.
+
+Kandidat memilih sejumlah target terukur, misalnya meningkatkan kondisi jalan, membuka lapangan kerja, atau memperbaiki layanan masyarakat.
+
+Janji itu disimpan sebagai campaign_commitments, dihubungkan dengan indikator wilayah, lalu dievaluasi setelah periode tertentu.
+
+Janji kampanye yang tidak terpenuhi tidak otomatis dianggap pelanggaran. Sistem menilai konteks, perkembangan, dan penyebabnya agar tidak menghukum pejabat karena bencana atau situasi yang memang berada di luar kendalinya.
+
+10. Government Continuity — pemerintahan tetap berjalan saat offline
+
+Sebuah desa tidak boleh berhenti beroperasi karena kepala desanya tidak login selama beberapa hari.
+
+Saya menyarankan tiga lapisan kontinuitas.
+
+Situasi
+
+	
+
+Mekanisme
+
+
+
+
+Pejabat offline sebentar
+
+	
+
+Aktivitas administratif rutin terus berjalan melalui scheduled jobs
+
+
+
+
+Pejabat tidak aktif melewati ambang
+
+	
+
+Delegasi terbatas kepada pejabat pelaksana atau NPC
+
+
+
+
+Pejabat berhenti atau diberhentikan
+
+	
+
+Pengganti sementara diangkat sesuai succession rules
+
+Aturan ketidakaktifan
+
+Contoh konfigurasi:
+
+YAML
+office_continuity:
+  inactivity_warning_days: 3
+  limited_delegation_days: 5
+  vacancy_review_days: 7
+
+  npc_caretaker:
+    enabled: true
+    can_pay_existing_obligations: true
+    can_process_routine_services: true
+    can_create_major_policy: false
+    can_spend_above_emergency_limit: false
+
+NPC caretaker tidak boleh bebas mengubah kebijakan besar atau membelanjakan semua uang kas. Ia hanya menjaga fungsi dasar pemerintahan sambil menunggu mekanisme penggantian yang sah.
+
+Kewenangan pejabat yang telah berakhir harus langsung dicabut dari Permission Engine. Token login yang masih valid tidak boleh menjadi alasan akses jabatan tetap tersedia.
+
+11. Governance Engine — arsitektur teknis
+
+Untuk mendukung seluruh proses tersebut, Governance Engine dibagi menjadi beberapa modul independen secara logis tetapi tetap berada dalam Go modular monolith.
+
+Next.js / PWA
+
+Government Dashboard · Election · Deliberation · Budget · Projects
+
+Go Governance Engine
+
+Office & Permissions
+
+Election Engine
+
+Deliberation Engine
+
+Policy Engine
+
+Budget Service
+
+Procurement & Audit
+
+World Engine
+
+Regional State, NPC, Simulation Ticks
+
+Economic Engine
+
+Ledger, Treasury, Inventory, Market
+
+PostgreSQL + Durable Workers
+
+State · Election Records · Finance · Audit · Outbox
+
+Struktur modul Go
+Plain text
+internal/
+├── governance/
+│   ├── domain/
+│   │   ├── office.go
+│   │   ├── authority.go
+│   │   ├── election.go
+│   │   ├── proposal.go
+│   │   ├── policy.go
+│   │   └── public_project.go
+│   ├── office/
+│   │   ├── service.go
+│   │   ├── appointment.go
+│   │   └── succession.go
+│   ├── permissions/
+│   │   ├── evaluator.go
+│   │   └── scope.go
+│   ├── elections/
+│   │   ├── eligibility.go
+│   │   ├── lifecycle.go
+│   │   ├── npc_preferences.go
+│   │   ├── voting.go
+│   │   └── tally.go
+│   ├── deliberation/
+│   ├── policies/
+│   ├── finance/
+│   │   ├── budget.go
+│   │   └── commitments.go
+│   ├── procurement/
+│   ├── projects/
+│   ├── audit/
+│   └── repository/postgres/
+├── world/
+├── simulation/
+├── economy/
+└── platform/
+Prinsip integrasi
+
+Governance Engine tidak boleh langsung melakukan perubahan terhadap economy.money_accounts atau world.region_states.
+
+Sebagai contoh, saat kepala desa menyetujui proyek:
+
+Governance memverifikasi kewenangan dan status persetujuan.
+
+Budget Service memeriksa pagu serta dana yang tersedia.
+
+Economic Engine mengunci dana sesuai komitmen yang sah.
+
+Project Engine menjadwalkan pelaksanaan.
+
+World Engine menerapkan perubahan wilayah setelah proyek selesai.
+
+Audit Service mencatat tindakan dan hasil.
+
+Seluruh bagian yang mengubah state bersama harus menggunakan transaction boundary yang jelas. Jika transaksi melibatkan beberapa modul, satu application service mengoordinasikan repository dalam transaksi PostgreSQL yang sama.
+
+12. Database Design — PostgreSQL
+
+Kita memperkenalkan schema governance.
+
+Entity Relationship
+Plain text
+world.regions
+    |
+    +-- governance.offices
+    |       |
+    |       +-- office_terms
+    |       +-- elections
+    |               |
+    |               +-- election_candidates
+    |               +-- eligible_voters
+    |               +-- private_ballots
+    |               +-- npc_vote_results
+    |
+    +-- governance.proposals
+    |       |
+    |       +-- deliberations
+    |       +-- deliberation_votes
+    |       +-- active_policies
+    |       +-- public_projects
+    |
+    +-- governance.fiscal_periods
+            |
+            +-- budgets
+            +-- budget_lines
+            +-- budget_commitments
+            +-- public_contracts
+                    |
+                    +-- economy.ledger_journals
+                    +-- economy.shipments
+A. Office and Term Migration
+SQL
+
+CREATE SCHEMA IF NOT EXISTS governance;
+
+CREATE TABLE governance.office_types (
+    code TEXT PRIMARY KEY,
+    region_type TEXT NOT NULL,
+    selection_method TEXT NOT NULL
+        CHECK (selection_method IN (
+            'election', 'appointment',
+            'representative_selection'
+        )),
+    max_terms INTEGER,
+    ruleset_key TEXT NOT NULL
+);
+
+CREATE TABLE governance.offices (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    world_id UUID NOT NULL,
+    region_id UUID NOT NULL,
+    office_code TEXT NOT NULL
+        REFERENCES governance.office_types(code),
+    is_enabled BOOLEAN NOT NULL DEFAULT true,
+    UNIQUE (world_id, region_id, office_code),
+    FOREIGN KEY (world_id, region_id)
+        REFERENCES world.regions(world_id, id)
+);
+
+CREATE TABLE governance.office_terms (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    office_id UUID NOT NULL
+        REFERENCES governance.offices(id),
+    holder_actor_id UUID NOT NULL
+        REFERENCES economy.actors(id),
+    term_number INTEGER NOT NULL
+        CHECK (term_number > 0),
+    started_at TIMESTAMPTZ NOT NULL,
+    ends_at TIMESTAMPTZ NOT NULL,
+    status TEXT NOT NULL CHECK (
+        status IN (
+            'scheduled', 'active',
+            'suspended', 'ended'
+        )
+    ),
+    appointment_event_id UUID,
+    UNIQUE (office_id, term_number),
+    CHECK (ends_at > started_at)
+);
+
+-- Maksimal satu pemegang jabatan aktif
+-- untuk satu office pada satu waktu.
+CREATE UNIQUE INDEX office_one_active_term
+ON governance.office_terms (office_id)
+WHERE status = 'active';
+
+
+Untuk jabatan perwakilan dengan beberapa kursi, buat satu office per kursi atau tambahkan model office_seats yang terpisah. Saya lebih menyarankan model office_seats untuk BPD, karena tiga anggota BPD bukan tiga kepala lembaga yang berbeda.
+
+Selain itu, jumlah masa jabatan tidak boleh hanya dihitung dari term_number pada satu record office. Perpindahan wilayah, jenis jabatan, aturan batas periode, dan masa jabatan sebelumnya perlu ditangani melalui eligibility service.
+
+B. Election Migration
+SQL
+
+CREATE TABLE governance.elections (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    office_id UUID NOT NULL
+        REFERENCES governance.offices(id),
+    ruleset_version TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (
+        status IN (
+            'scheduled', 'nomination',
+            'campaign', 'voting',
+            'tally', 'certified', 'cancelled'
+        )
+    ),
+    nomination_opens_at TIMESTAMPTZ NOT NULL,
+    campaign_opens_at TIMESTAMPTZ NOT NULL,
+    voting_opens_at TIMESTAMPTZ NOT NULL,
+    voting_closes_at TIMESTAMPTZ NOT NULL,
+    player_weight_cap NUMERIC(5,4) NOT NULL
+        DEFAULT 0.4000,
+    result_actor_id UUID
+        REFERENCES economy.actors(id),
+    certified_at TIMESTAMPTZ,
+    CHECK (
+        nomination_opens_at < campaign_opens_at
+        AND campaign_opens_at < voting_opens_at
+        AND voting_opens_at < voting_closes_at
+    )
+);
+
+CREATE UNIQUE INDEX one_live_election_per_office
+ON governance.elections(office_id)
+WHERE status IN (
+    'nomination', 'campaign',
+    'voting', 'tally'
+);
+
+CREATE TABLE governance.election_candidates (
+    election_id UUID NOT NULL
+        REFERENCES governance.elections(id),
+    actor_id UUID NOT NULL
+        REFERENCES economy.actors(id),
+    manifesto JSONB NOT NULL DEFAULT '{}',
+    verified_at TIMESTAMPTZ,
+    PRIMARY KEY (election_id, actor_id)
+);
+
+CREATE TABLE governance.eligible_voters (
+    election_id UUID NOT NULL
+        REFERENCES governance.elections(id),
+    actor_id UUID NOT NULL
+        REFERENCES economy.actors(id),
+    residence_region_id UUID NOT NULL
+        REFERENCES world.regions(id),
+    eligibility_snapshot JSONB NOT NULL,
+    PRIMARY KEY (election_id, actor_id)
+);
+
+-- Schema privat, tidak diekspos ke frontend.
+CREATE SCHEMA IF NOT EXISTS governance_private;
+
+CREATE TABLE governance_private.ballots (
+    election_id UUID NOT NULL,
+    voter_actor_id UUID NOT NULL,
+    candidate_actor_id UUID NOT NULL,
+    cast_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (election_id, voter_actor_id),
+
+    FOREIGN KEY (election_id, voter_actor_id)
+        REFERENCES governance.eligible_voters(
+            election_id, actor_id
+        ),
+
+    FOREIGN KEY (election_id, candidate_actor_id)
+        REFERENCES governance.election_candidates(
+            election_id, actor_id
+        )
+);
+
+
+Tabel ballot sengaja dipisahkan ke schema privat.
+
+Akses SELECT tidak diberikan kepada client maupun role pemerintahan dalam game. Hanya Election Service dengan hak minimum yang boleh melakukan operasi terhadapnya.
+
+Struktur ini menjaga kerahasiaan pilihan dari pemain lain, bukan memberikan anonimitas kriptografis terhadap operator database.
+
+Belum lengkap untuk produksi: validasi kandidat harus sesuai office dan region, hasil NPC memerlukan tabel tersendiri, dan pembekuan eligible voters harus dilakukan melalui proses transaksi yang idempotent.
+
+C. Proposal, Budget, dan Policy Migration
+SQL
+
+CREATE TABLE governance.proposals (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    region_id UUID NOT NULL
+        REFERENCES world.regions(id),
+    author_actor_id UUID NOT NULL
+        REFERENCES economy.actors(id),
+    proposal_type TEXT NOT NULL
+        CHECK (proposal_type IN (
+            'policy', 'project', 'budget'
+        )),
+    template_code TEXT NOT NULL,
+    template_version INTEGER NOT NULL,
+    parameters JSONB NOT NULL DEFAULT '{}',
+    status TEXT NOT NULL CHECK (
+        status IN (
+            'draft', 'submitted', 'screening',
+            'deliberation', 'approved',
+            'rejected', 'withdrawn'
+        )
+    ),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    decided_at TIMESTAMPTZ
+);
+
+CREATE TABLE governance.fiscal_periods (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    region_id UUID NOT NULL
+        REFERENCES world.regions(id),
+    starts_at TIMESTAMPTZ NOT NULL,
+    ends_at TIMESTAMPTZ NOT NULL,
+    status TEXT NOT NULL
+        CHECK (status IN (
+            'planning', 'active', 'closed'
+        )),
+    CHECK (ends_at > starts_at)
+);
+
+CREATE TABLE governance.budgets (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    fiscal_period_id UUID NOT NULL
+        REFERENCES governance.fiscal_periods(id),
+    revision INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL
+        CHECK (status IN (
+            'draft', 'approved',
+            'superseded', 'closed'
+        )),
+    approval_proposal_id UUID
+        REFERENCES governance.proposals(id),
+    UNIQUE (fiscal_period_id, revision)
+);
+
+CREATE TABLE governance.budget_lines (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    budget_id UUID NOT NULL
+        REFERENCES governance.budgets(id),
+    category_code TEXT NOT NULL,
+    authorized_minor BIGINT NOT NULL
+        CHECK (authorized_minor >= 0),
+    spent_minor BIGINT NOT NULL DEFAULT 0
+        CHECK (spent_minor >= 0),
+    committed_minor BIGINT NOT NULL DEFAULT 0
+        CHECK (committed_minor >= 0),
+    UNIQUE (budget_id, category_code),
+    CHECK (
+        spent_minor + committed_minor
+        <= authorized_minor
+    )
+);
+
+CREATE TABLE governance.active_policies (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    region_id UUID NOT NULL
+        REFERENCES world.regions(id),
+    proposal_id UUID NOT NULL UNIQUE
+        REFERENCES governance.proposals(id),
+    policy_code TEXT NOT NULL,
+    parameters JSONB NOT NULL,
+    effective_tick BIGINT NOT NULL,
+    expires_tick BIGINT,
+    ruleset_version TEXT NOT NULL,
+    CHECK (
+        expires_tick IS NULL
+        OR expires_tick > effective_tick
+    )
+);
+
+
+spent_minor dan committed_minor adalah ringkasan yang harus diperbarui bersama kewajiban dan jurnal pendanaan. Mereka tidak boleh dimodifikasi oleh client.
+
+Untuk perubahan anggaran, jangan mengganti angka pada versi lama lalu kehilangan histori. Gunakan budget revision dan catat perbedaan otorisasi yang sah. Jumlah komitmen dan realisasi harus tetap dapat direkonsiliasi terhadap seluruh revisi.
+
+D. Tabel tambahan yang diperlukan
+
+Tabel
+
+	
+
+Fungsi
+
+
+
+
+office_seats
+
+	
+
+Kursi dalam lembaga perwakilan
+
+
+
+
+office_appointments
+
+	
+
+Riwayat pengangkatan
+
+
+
+
+office_suspensions
+
+	
+
+Penangguhan dan alasan
+
+
+
+
+npc_vote_results
+
+	
+
+Hasil agregat pilihan cohort NPC
+
+
+
+
+election_certifications
+
+	
+
+Hasil resmi dan versi perhitungan
+
+
+
+
+deliberations
+
+	
+
+Jadwal serta tata cara musyawarah
+
+
+
+
+deliberation_votes
+
+	
+
+Keputusan anggota berwenang
+
+
+
+
+budget_commitments
+
+	
+
+Kewajiban yang mengikat anggaran
+
+
+
+
+public_projects
+
+	
+
+Proyek pembangunan
+
+
+
+
+project_milestones
+
+	
+
+Target dan pemeriksaan pekerjaan
+
+
+
+
+public_contracts
+
+	
+
+Kontrak pengadaan
+
+
+
+
+procurement_bids
+
+	
+
+Penawaran penyedia
+
+
+
+
+conflict_disclosures
+
+	
+
+Pelaporan hubungan kepentingan
+
+
+
+
+governance_audit_events
+
+	
+
+Riwayat tindakan pejabat
+
+
+
+
+campaign_commitments
+
+	
+
+Janji kandidat yang terukur
+
+Database integrity
+
+Selain primary key dan foreign key, governance membutuhkan pemeriksaan lintas tabel:
+
+Tidak boleh ada dua pejabat aktif pada satu kursi tunggal.
+
+Pejabat tidak boleh menjalankan aksi di luar wilayahnya.
+
+Pemungutan suara hanya berlaku dalam jadwal yang sah.
+
+Pemilih hanya bisa memberikan satu suara yang dihitung untuk satu kontestasi.
+
+Pemungutan suara ditutup berdasarkan server time, bukan jam client.
+
+Proyek tidak boleh memiliki komitmen pendanaan melebihi otorisasi dan kas yang tersedia.
+
+Pergantian pejabat tidak menghapus kontrak, pembayaran, atau kewajiban yang telah sah.
+
+Kebijakan tidak boleh berlaku sebelum seluruh persetujuan yang diperlukan terpenuhi.
+
+Kunci dan constraint database digunakan untuk mencegah duplikasi, sedangkan persyaratan yang lebih kompleks divalidasi secara atomik oleh application service.
+
+13. Permission Enforcement & Transaction Processing
+
+Berikut pseudocode pemeriksaan kewenangan sebelum tindakan pemerintahan dilakukan.
+
+Go
+
+func (s *GovernanceService) AuthorizeProject(
+    ctx context.Context,
+    req AuthorizeProjectRequest,
+) error {
+    return s.db.WithSerializableTx(ctx, func(tx Tx) error {
+        actor, err := tx.GetActor(ctx, req.ActorID)
+        if err != nil { return err }
+
+        project, err := tx.GetProjectForUpdate(
+            ctx, req.ProjectID,
+        )
+        if err != nil { return err }
+
+        allowed, err := s.permissions.Check(
+            ctx,
+            tx,
+            PermissionRequest{
+                ActorID: actor.ID,
+                RegionID: project.RegionID,
+                Permission: "governance.project.authorize",
+            },
+        )
+        if err != nil { return err }
+        if !allowed { return ErrForbidden }
+
+        if project.Status != ProjectApproved {
+            return ErrInvalidProjectStatus
+        }
+
+        if err := tx.ValidateApprovalRecord(
+            ctx, project.ProposalID,
+        ); err != nil {
+            return err
+        }
+
+        // Memerlukan pagu dan kas yang tersedia.
+        commitment, err := s.budget.CommitFunds(
+            ctx, tx, project,
+        )
+        if err != nil { return err }
+
+        if err := tx.AuthorizeProject(
+            ctx, project.ID, commitment.ID,
+        ); err != nil {
+            return err
+        }
+
+        return tx.InsertGovernanceAudit(
+            ctx,
+            actor.ID,
+            "project.authorized",
+            project.ID,
+        )
+    })
+}
+
+
+CommitFunds() wajib memakai transaksi yang sama dengan perubahan project dan audit event. Jika terjadi error, seluruh perubahan di-rollback.
+
+Untuk data keuangan bersama, penguncian saldo dan budget line harus konsisten agar dua proyek yang disetujui hampir bersamaan tidak menghabiskan pagu yang sama dua kali.
+
+PostgreSQL menyediakan row locking dan transaction-level advisory locking untuk koordinasi ini. Pada isolasi SERIALIZABLE, aplikasi juga harus siap melakukan retry untuk transaksi yang gagal akibat konflik konkurensi. 
+PostgreSQL
++1
+
+Governance Event Integration
+
+Setiap keputusan menghasilkan event domain, misalnya:
+
+JSON
+{
+  "event_id": "uuid",
+  "event_type": "governance.project.authorized",
+  "world_id": "uuid",
+  "region_id": "uuid",
+  "actor_id": "uuid",
+  "aggregate_id": "project-uuid",
+  "aggregate_version": 7,
+  "ruleset_version": "0.4.0"
+}
+
+Event dipublikasikan melalui transactional outbox setelah perubahan state berhasil commit.
+
+Event tidak mengandung rahasia ballot atau informasi keamanan akun.
+
+14. Governance API Contract
+
+API dibagi berdasarkan warga, jabatan, pemilihan, kebijakan, dan keuangan publik.
+
+Public & Citizen API
+
+Method
+
+	
+
+Endpoint
+
+	
+
+Fungsi
+
+
+
+
+GET
+
+	
+
+/v1/governance/regions/{id}
+
+	
+
+Ringkasan pemerintahan wilayah
+
+
+
+
+GET
+
+	
+
+/v1/governance/regions/{id}/offices
+
+	
+
+Daftar jabatan dan pejabat
+
+
+
+
+GET
+
+	
+
+/v1/governance/regions/{id}/proposals
+
+	
+
+Aspirasi dan proposal
+
+
+
+
+POST
+
+	
+
+/v1/governance/proposals
+
+	
+
+Mengajukan usulan
+
+
+
+
+GET
+
+	
+
+/v1/governance/proposals/{id}
+
+	
+
+Detail dan status proposal
+
+
+
+
+GET
+
+	
+
+/v1/governance/regions/{id}/policies
+
+	
+
+Kebijakan yang berlaku
+
+
+
+
+GET
+
+	
+
+/v1/governance/regions/{id}/projects
+
+	
+
+Daftar pembangunan publik
+
+
+
+
+GET
+
+	
+
+/v1/governance/regions/{id}/finance
+
+	
+
+Ringkasan keuangan publik
+
+Elections & Political Career
+
+Method
+
+	
+
+Endpoint
+
+	
+
+Fungsi
+
+
+
+
+GET
+
+	
+
+/v1/governance/elections
+
+	
+
+Daftar kontestasi
+
+
+
+
+GET
+
+	
+
+/v1/governance/elections/{id}
+
+	
+
+Jadwal dan kandidat
+
+
+
+
+GET
+
+	
+
+/v1/governance/elections/{id}/eligibility
+
+	
+
+Kelayakan karakter
+
+
+
+
+POST
+
+	
+
+/v1/governance/elections/{id}/candidates
+
+	
+
+Pendaftaran kandidat
+
+
+
+
+POST
+
+	
+
+/v1/governance/elections/{id}/ballots
+
+	
+
+Memberikan suara
+
+
+
+
+GET
+
+	
+
+/v1/governance/elections/{id}/results
+
+	
+
+Hasil setelah disahkan
+
+
+
+
+GET
+
+	
+
+/v1/governance/characters/me/offices
+
+	
+
+Riwayat jabatan karakter
+
+Government Operations
+
+Method
+
+	
+
+Endpoint
+
+	
+
+Fungsi
+
+
+
+
+POST
+
+	
+
+/v1/governance/proposals/{id}/decisions
+
+	
+
+Memberikan keputusan sesuai kewenangan
+
+
+
+
+POST
+
+	
+
+/v1/governance/budgets
+
+	
+
+Membuat rancangan anggaran
+
+
+
+
+POST
+
+	
+
+/v1/governance/budgets/{id}/submit
+
+	
+
+Mengajukan persetujuan
+
+
+
+
+POST
+
+	
+
+/v1/governance/projects/{id}/authorize
+
+	
+
+Mengotorisasi proyek
+
+
+
+
+GET
+
+	
+
+/v1/governance/projects/{id}/progress
+
+	
+
+Memantau pelaksanaan
+
+
+
+
+GET
+
+	
+
+/v1/governance/audit-events
+
+	
+
+Membaca histori sesuai kewenangan
+
+Endpoint pembatalan, revisi, pengangkatan, dan penangguhan dapat ditambahkan saat workflow detailnya sudah ditetapkan.
+
+Contoh response Region Governance
+JSON
+
+{
+  "region": {
+    "code": "SUMBERJATI",
+    "name": "Desa Sumberjati",
+    "type": "village"
+  },
+  "government": {
+    "chief": {
+      "character_id": "character-uuid",
+      "display_name": "Arga Pratama",
+      "term_number": 1,
+      "term_status": "active",
+      "term_ends_at": "2027-01-29T00:00:00Z"
+    },
+    "council": {
+      "type": "BPD",
+      "seats_total": 3,
+      "player_seats": 2,
+      "npc_seats": 1
+    }
+  },
+  "performance": {
+    "trust": 68,
+    "welfare": 62,
+    "governance_index": 71
+  },
+  "budget": {
+    "authorized_minor": 100000,
+    "spent_minor": 20000,
+    "committed_minor": 30000,
+    "available_appropriation_minor": 50000
+  },
+  "public_projects": {
+    "active": 2,
+    "completed": 5
+  }
+}
+
+
+Data contoh tersebut menggambarkan bentuk response, bukan data dunia yang sudah berjalan.
+
+Semua endpoint menggunakan autentikasi. Informasi publik tetap dapat diakses oleh pemain tanpa jabatan, sementara tindakan yang mengubah state pemerintahan harus melewati Permission Engine.
+
+Untuk respons voting, backend hanya mengonfirmasi bahwa suara diterima dan memberikan receipt. API publik tidak boleh mengungkap pilihan seorang pemilih atau hasil sementara yang bisa digunakan mengintimidasi pemilih lain.
+
+15. UI/UX — Government Dashboard
+
+Governance UI harus terasa seperti bagian dari MMORPG modern, bukan aplikasi perkantoran.
+
+Pemain biasa melihat berita wilayah, kegiatan pemerintah, aspirasi, proyek, dan pemilihan. Pemain yang menjabat memperoleh panel tindakan tambahan sesuai kewenangannya.
+
+NUSA / Governance
+
+Desa Sumberjati · Pemerintahan Desa
+
+Kepala Desa
+
+Arga Pratama
+
+Active Term
+
+Periode I · Contoh tampilan
+
+Trust
+
+68/100
+
+Welfare
+
+62/100
+
+Budget
+
+100K
+
+Agenda Pemerintahan
+
+Musyawarah Pembangunan
+
+Pembahasan usulan peningkatan irigasi pertanian.
+
+Status: Menunggu pembahasan BPD
+
+Perbaikan Jalan Desa
+
+Pekerjaan konstruksi sedang berjalan.
+
+Progres 65%
+
+Pemilihan
+
+Musyawarah
+
+Anggaran
+
+Kebijakan
+
+Mockup konseptual dashboard, belum terhubung dengan game engine dan bukan tombol fungsional.
+Adaptive navigation
+
+Menu dan tindakan menyesuaikan posisi karakter.
+
+Pengguna
+
+	
+
+Tampilan tambahan
+
+
+
+
+Warga
+
+	
+
+Aspirasi, kegiatan, hasil pemerintahan, pemilihan
+
+
+
+
+Calon
+
+	
+
+Pendaftaran, manifesto, progres kampanye
+
+
+
+
+Anggota BPD
+
+	
+
+Agenda, dokumen proposal, pemungutan keputusan
+
+
+
+
+Kepala Desa
+
+	
+
+Rancangan anggaran, kebijakan, otorisasi proyek
+
+
+
+
+Bendahara
+
+	
+
+Komitmen dana, pembayaran dan laporan
+
+
+
+
+Pengawas
+
+	
+
+Audit, laporan, temuan, serta tindak lanjut
+
+Informasi umum tetap tersedia bagi semua warga. Menjadi pejabat bukan syarat agar pemain bisa memahami apa yang terjadi di wilayahnya.
+
+Multibahasa
+
+Sistem governance menggunakan localization keys, bukan menyimpan teks Indonesia langsung pada logika backend.
+
+Contoh:
+
+JSON
+{
+  "event_key": "governance.project.approved",
+  "parameters": {
+    "project_name_key": "project.road_upgrade",
+    "region_name": "Sumberjati"
+  },
+  "translations": {
+    "id": "Proyek peningkatan jalan di {region} telah disetujui.",
+    "en": "The road improvement project in {region} has been approved."
+  }
+}
+
+Nama wilayah dapat tetap asli sebagai proper noun. Narasi dan label antarmuka diterjemahkan sesuai locale pemain.
+
+16. Political & Governance Testing
+
+Sistem pemerintahan mempunyai risiko berbeda dari sistem ekonomi, karena satu keputusan bisa berdampak pada seluruh pemain suatu wilayah.
+
+Karena itu, sebelum closed alpha perlu dilakukan pengujian berikut.
+
+Test ID
+
+	
+
+Skenario
+
+	
+
+Hasil yang diwajibkan
+
+
+
+
+GOV-001
+
+	
+
+Warga biasa mencoba menyetujui proyek
+
+	
+
+Ditolak
+
+
+
+
+GOV-002
+
+	
+
+Kepala desa mengakses anggaran desa lain
+
+	
+
+Ditolak
+
+
+
+
+GOV-003
+
+	
+
+Dua kandidat mencoba menggunakan akun pemilih yang sama
+
+	
+
+Hanya satu suara dihitung
+
+
+
+
+GOV-004
+
+	
+
+Pemilih berpindah domisili setelah daftar pemilih dibekukan
+
+	
+
+Tidak memperoleh hak suara tambahan
+
+
+
+
+GOV-005
+
+	
+
+100 permintaan voting bersamaan dari pemilih yang sama
+
+	
+
+Satu ballot sah
+
+
+
+
+GOV-006
+
+	
+
+Pemilihan tanpa kandidat
+
+	
+
+Mekanisme caretaker berjalan
+
+
+
+
+GOV-007
+
+	
+
+Pemilihan berakhir seri
+
+	
+
+Menjalankan aturan putaran lanjutan atau penyelesaian yang telah dipublikasikan
+
+
+
+
+GOV-008
+
+	
+
+Pejabat tidak aktif melewati ambang
+
+	
+
+Delegasi terbatas diterapkan
+
+
+
+
+GOV-009
+
+	
+
+Pejabat masa tugas berakhir
+
+	
+
+Permission langsung tidak berlaku
+
+
+
+
+GOV-010
+
+	
+
+Dua proyek menghabiskan satu anggaran bersamaan
+
+	
+
+Tidak terjadi overcommitment
+
+
+
+
+GOV-011
+
+	
+
+Pembayaran publik diulang karena retry
+
+	
+
+Tidak terjadi pembayaran ganda
+
+
+
+
+GOV-012
+
+	
+
+Proyek selesai tanpa material cukup
+
+	
+
+Penyelesaian ditolak
+
+
+
+
+GOV-013
+
+	
+
+Pejabat menyetujui kontrak untuk bisnis yang dikendalikannya
+
+	
+
+Mekanisme konflik kepentingan mencegah tindakan
+
+
+
+
+GOV-014
+
+	
+
+Worker crash saat sertifikasi pemilihan
+
+	
+
+Hasil tidak disahkan dua kali
+
+
+
+
+GOV-015
+
+	
+
+Pergantian kepala desa
+
+	
+
+Aset, kontrak, dan anggaran tetap valid
+
+
+
+
+GOV-016
+
+	
+
+Kebijakan melewati batas tarif
+
+	
+
+Ditolak
+
+
+
+
+GOV-017
+
+	
+
+Simulasi NPC dengan seed yang sama
+
+	
+
+Hasil penghitungan deterministik
+
+
+
+
+GOV-018
+
+	
+
+Pengguna meminta data ballot privat
+
+	
+
+Akses ditolak
+
+Invariants Governance Engine
+Plain text
+GOV-INVARIANT-001
+One active holder per single-seat office.
+
+GOV-INVARIANT-002
+Every government action has valid regional scope.
+
+GOV-INVARIANT-003
+No voter may cast more than one counted ballot
+for the same election.
+
+GOV-INVARIANT-004
+An election result can be certified only once.
+
+GOV-INVARIANT-005
+An expired or suspended authority cannot act.
+
+GOV-INVARIANT-006
+No public project may exceed its valid
+budget authorization or available funding.
+
+GOV-INVARIANT-007
+No public payment without a valid
+contract, commitment, and authorization.
+
+GOV-INVARIANT-008
+No policy takes effect before legal approval
+within the fictional game rules.
+
+GOV-INVARIANT-009
+Government succession does not erase
+existing economic obligations.
+
+GOV-INVARIANT-010
+Every sensitive governance action produces
+a protected audit event.
+Observability
+
+Metrik operasional yang perlu dipantau antara lain:
+
+governance_actions_denied_total, election_ballots_accepted_total, election_duplicate_attempts_total, inactive_offices_total, unresolved_proposals_total, budget_commitment_failures_total, public_project_completion_rate, dan governance_worker_lag_seconds.
+
+Untuk keamanan, metrik publik tidak boleh mengungkap data pemilih individual atau rincian deteksi akun ganda.
+
+17. MVP Governance Roadmap
+
+Saya menyarankan implementasi berdasarkan ketergantungan sistem, bukan langsung membuat pemilihan kepala desa sebagai fitur pertama.
+
+Governance Implementation Milestones
+
+Checklist perencanaan
+
+0/7
+
+G01 — Office & Authority Foundation
+
+Office types, jabatan, masa tugas, permission scopes, dan pemegang jabatan NPC.
+
+G02 — Citizen Participation
+
+Aspirasi, proposal, musyawarah sederhana, dan histori keputusan.
+
+G03 — Budget & Public Finance
+
+Rancangan anggaran, persetujuan, komitmen dana, dan integrasi ledger.
+
+G04 — Public Projects & Policies
+
+Proyek, material, kontrak, penerapan efek terhadap World Engine.
+
+G05 — Election System
+
+Kandidat, pemilih, ballot, NPC preference, tally, sertifikasi, dan suksesi.
+
+G06 — Government Continuity
+
+NPC caretaker, delegasi, penggantian pejabat, dan penangguhan.
+
+G07 — Admin, Audit & Balancing
+
+Simulasi pemilihan, pelacakan anggaran, pengujian keamanan, dan closed alpha.
+
+Checklist untuk perencanaan. Belum mencerminkan implementasi yang selesai di repository.
+Scope Closed Alpha
+
+Untuk tahap pertama:
+
+Komponen
+
+	
+
+Target
+
+
+
+
+World
+
+	
+
+1 provinsi, 1 kabupaten, 2 kecamatan, 3 desa, 1 kelurahan
+
+
+
+
+Pejabat desa
+
+	
+
+Player atau NPC
+
+
+
+
+Kepala desa
+
+	
+
+Pemilihan aktif, mulai dari satu desa pengujian
+
+
+
+
+BPD
+
+	
+
+3 kursi per desa dengan dukungan NPC
+
+
+
+
+Lurah dan camat
+
+	
+
+NPC administratif
+
+
+
+
+Pemerintah kabupaten
+
+	
+
+NPC pengawas dasar
+
+
+
+
+Anggaran
+
+	
+
+Anggaran desa dan alokasi administratif terbatas
+
+
+
+
+Kebijakan
+
+	
+
+Beberapa template terbatas
+
+
+
+
+Proyek
+
+	
+
+Jalan, irigasi, dan fasilitas pasar
+
+
+
+
+Partisipasi warga
+
+	
+
+Aspirasi, pembahasan, pemilihan
+
+
+
+
+Pemain uji coba
+
+	
+
+50–100 pemain
+
+
+
+
+Bahasa
+
+	
+
+Indonesia dan Inggris
+
+Kita dapat mengaktifkan pemilihan di desa lain setelah pengujian pertama stabil.
+
+Definition of Done
+
+Governance MVP dianggap layak diuji publik terbatas ketika pemain bisa menjadi warga, mengajukan usulan, berpartisipasi dalam musyawarah, mengikuti pemilihan, dan melihat kebijakan yang disetujui benar-benar berdampak pada wilayah.
+
+Pada sisi teknis, setiap keputusan harus memiliki dasar kewenangan, efek yang dapat ditelusuri, serta proses transaksi yang aman.
+
+18. Skenario integrasi v0.1–v0.4
+
+Mari kita gabungkan seluruh modul yang telah dirancang.
+
+Scenario G-01: Krisis Pangan Sumberjati
+
+Contoh gameplay fiktif yang memanfaatkan keempat versi GDD.
+
+World Engine
+
+Curah hujan ekstrem menyebabkan hasil pertanian turun. Stok pangan berkurang dan akses distribusi terganggu.
+
+Economic Engine
+
+Harga pangan naik karena permintaan lebih besar daripada pasokan. Pedagang dari Tirtaasri dan Puspasari melihat peluang memasok barang.
+
+Citizen & Social System
+
+Para petani mengajukan aspirasi perbaikan irigasi dan meminta program dukungan pertanian.
+
+Governance Engine
+
+Kepala desa mengajukan proyek. BPD mengadakan musyawarah dan mengambil keputusan.
+
+Public Finance
+
+Anggaran disetujui, dana dikomitmenkan, dan perusahaan pemain maupun NPC dapat mengikuti pengadaan.
+
+World Impact
+
+Setelah pekerjaan selesai, produktivitas pertanian membaik sesuai efek infrastruktur. Pasokan meningkat secara bertahap.
+
+Political Consequences
+
+Masyarakat mengevaluasi respons pemerintah. Hasilnya memengaruhi kepercayaan dan preferensi NPC dalam pemilihan mendatang.
+
+Inilah bentuk gameplay kompleks yang kita cari: satu kejadian kecil di sebuah desa dapat menciptakan peluang ekonomi, konflik kepentingan, keputusan kolektif, serta perubahan politik.
+
+Cerita seperti itu bisa terus muncul secara organik tanpa harus menulis ribuan quest manual.
+
+19. Governance Design Decisions v0.4
+
+Area
+
+	
+
+Keputusan
+
+
+
+
+Sistem pemerintahan
+
+	
+
+Terinspirasi Indonesia, menggunakan dunia fiktif
+
+
+
+
+Jabatan
+
+	
+
+Election-based dan appointment-based
+
+
+
+
+Kewenangan
+
+	
+
+Scoped RBAC + validasi institusional
+
+
+
+
+Pemilihan
+
+	
+
+Hybrid Player + NPC
+
+
+
+
+Masa jabatan kepala desa
+
+	
+
+90 hari nyata, parameter awal
+
+
+
+
+Lembaga perwakilan desa
+
+	
+
+BPD sederhana dengan 3 kursi
+
+
+
+
+Musyawarah
+
+	
+
+Proposal, deliberation, decision
+
+
+
+
+Kebijakan
+
+	
+
+Template terkontrol dan versioned
+
+
+
+
+Keuangan publik
+
+	
+
+Terhubung ke double-entry ledger
+
+
+
+
+Proyek
+
+	
+
+Menggunakan material, tenaga kerja, dan dana nyata dalam game
+
+
+
+
+NPC caretaker
+
+	
+
+Menjaga layanan rutin jika pejabat tidak aktif
+
+
+
+
+Audit
+
+	
+
+Wajib untuk setiap keputusan sensitif
+
+
+
+
+Backend
+
+	
+
+Go modular monolith
+
+
+
+
+Database
+
+	
+
+PostgreSQL / Supabase
+
+
+
+
+Game economy
+
+	
+
+Tidak memiliki real-money withdrawal
+
+20. Arah pengembangan berikutnya
+
+Sekarang Project NUSA mempunyai empat blueprint inti yang saling terhubung:
+
+v0.1
+
+Core MMORPG & Civilization Concept
+
+Karakter, jalur kehidupan, struktur masyarakat, dan gameplay utama
+
+v0.2
+
+World Design & Simulation
+
+Wilayah, populasi NPC, sumber daya, waktu, events, dan simulation ticks
+
+v0.3
+
+Economic System
+
+Uang, inventory, pekerjaan, perusahaan, produksi, pasar, dan perdagangan
+
+v0.4
+
+Political & Governance System
+
+Pemilihan, jabatan, kebijakan, musyawarah, anggaran, dan pembangunan
+
+Untuk tahap selanjutnya, saya menyarankan GDD v0.5 — Social & Community System Design, dengan fokus pada interaksi pemain, organisasi masyarakat, keluarga atau rumah tangga virtual, reputasi, komunitas RT/RW, koperasi, komunikasi antarpemain, serta dinamika sosial yang dapat memengaruhi ekonomi dan pemerintahan.
+
+Itu akan mengisi komponen yang belum sepenuhnya terdefinisi dalam Project NUSA: bagaimana pemain benar-benar membentuk masyarakat, bukan hanya hidup berdampingan sebagai akun individual.
+
+Setelah v0.5, saya menyarankan konsolidasi seluruh blueprint menjadi satu Master GDD dan Technical Implementation Plan. Tahap konsolidasi penting karena detail antarmodul—misalnya definisi aktor, model domisili, kalender simulasi, transaksi ekonomi, dan batas hak akses—harus disatukan sebelum migration PostgreSQL serta service Go mulai dibuat.
+
+Arah Project NUSA sekarang semakin jelas: MMORPG berbasis teks di mana ekonomi menciptakan kebutuhan, masyarakat membentuk kepentingan, dan pemerintahan menjadi sarana pemain mengambil keputusan yang benar-benar mengubah dunia.
+
+If you want, I can:
+
+Jelaskan konsep Scoped RBAC lebih rinci
+Rinci langkah-langkah siklus pemilihan kepala desa
+Detailkan metode simulasi suara NPC dalam pemilu
+ChatGPT can make mistakes. Check important info.
+Latest response
+
+
+
+
+Thinking effort
+Medium

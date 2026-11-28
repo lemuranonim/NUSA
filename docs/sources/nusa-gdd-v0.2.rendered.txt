@@ -1,0 +1,2196 @@
+PROJECT NUSA
+Source: https://chatgpt.com/share/6ae4dae3-75b4-83ec-b5aa-72bc96700b6e?ogimg=plain
+Read: 2026-10-31 (Asia/Bangkok)
+Format: rendered page text; tables and formula layout follow DOM text extraction.
+
+Game Design Document (GDD) v0.2 — World Design & Simulation
+
+Technical Design Specification
+
+Dokumen ini melanjutkan Blueprint Project NUSA v0.1 dan menetapkan rancangan teknis dunia permainan agar dapat diterjemahkan menjadi database PostgreSQL, backend Go, simulation worker, dan antarmuka Next.js.
+
+Keputusan arsitektur terpenting: Project NUSA tidak akan menggunakan ribuan NPC yang masing-masing dijalankan oleh AI. Dunia disimulasikan menggunakan populasi agregat, sumber daya nyata dalam game, transaksi ekonomi, perubahan indikator wilayah, dan event terjadwal. Pemain berinteraksi dengan dunia tersebut secara langsung.
+
+1. World Design — struktur dan skala dunia
+World Seed: NUSA Alpha
+
+Konfigurasi contoh untuk lingkungan pengembangan, belum merupakan nama dunia final.
+
+Provinsi Samudra
+
+1 kabupaten · 2 kecamatan · 4 desa/kelurahan
+
+Kabupaten Arunika
+
+Kec. Cendana
+
+Desa Sumberjati
+
+Pertanian pangan
+
+Desa Tirtaasri
+
+Air & perkebunan
+
+Kec. Mandala
+
+Desa Mekarjaya
+
+Industri & kerajinan
+
+Kel. Puspasari
+
+Perdagangan & jasa
+
+Parameter populasi awal
+
+Wilayah
+
+	
+
+Populasi NPC
+
+	
+
+Keunggulan
+
+
+
+
+Sumberjati
+
+	
+
+2.500
+
+	
+
+Lahan pertanian
+
+
+
+
+Tirtaasri
+
+	
+
+1.800
+
+	
+
+Air dan perkebunan
+
+
+
+
+Mekarjaya
+
+	
+
+2.100
+
+	
+
+Pengolahan dan produksi
+
+
+
+
+Puspasari
+
+	
+
+3.700
+
+	
+
+Pasar dan distribusi
+
+
+
+
+Total
+
+	
+
+10.100
+
+	
+
+Angka ini merupakan seed configuration, bukan simulasi populasi riil. Karakter pemain tidak dimasukkan ke hitungan NPC agar tidak terjadi penghitungan ganda.
+
+Semua wilayah mempunyai atribut dan sumber daya sendiri, tetapi menggunakan satu pasar ekonomi yang saling terhubung melalui jalur transportasi.
+
+Aturan struktur wilayah
+
+Setiap wilayah memiliki id, parent_region_id, region_type, dan world_id. Tipe yang didukung:
+
+country → province → regency/city → district → village/urban_village
+
+Dusun, lingkungan, RW, dan RT nantinya menjadi subunit sosial dari desa/kelurahan, dengan hak dan mekanisme yang sesuai. Untuk MVP, subunit tersebut belum perlu melakukan simulasi ekonomi terpisah.
+
+Sistem juga harus mendukung wilayah berkembang tanpa perlu mengubah struktur tabel database.
+
+2. World Clock dan waktu permainan
+Model waktu yang direkomendasikan
+
+1 hari simulasi
+
+6 jam
+
+Waktu nyata
+
+1 hari nyata
+
+4 hari
+
+Dalam dunia game
+
+Satu periode jabatan yang berlangsung 90 hari nyata berarti sekitar 360 hari dalam kalender simulasi.
+
+Semua timestamp teknis disimpan dalam UTC. Kalender dunia dihitung dari world_epoch_at, sedangkan pemain melihat waktu sesuai pengaturan lokalnya.
+
+Penting untuk memisahkan dua jenis waktu.
+
+Jenis
+
+	
+
+Digunakan untuk
+
+
+
+
+Real Time
+
+	
+
+Cooldown, login, penyelesaian tindakan pemain, keamanan, sesi
+
+
+
+
+World Time
+
+	
+
+Produksi populasi NPC, konsumsi, pertumbuhan sumber daya, indikator wilayah, kalender peristiwa
+
+Misalnya petani menanam komoditas dengan waktu penyelesaian 20 menit nyata. Aksi tersebut diproses ketika waktunya tiba, tanpa harus menunggu tick ekonomi enam jam.
+
+Sebaliknya, konsumsi populasi NPC dihitung sekali setiap hari simulasi. Ini menghindari kebutuhan menjalankan 10.100 NPC secara terus-menerus.
+
+Agar tidak menciptakan kewajiban login empat kali sehari, batas aktivitas harian pemain sebaiknya memakai jendela waktu nyata bergulir, bukan selalu mengikuti pergantian hari simulasi.
+
+3. World State — data apa saja yang disimulasikan?
+
+World State adalah representasi kondisi dunia pada suatu waktu.
+
+World State Model
+
+Global World State
+
+Clock · Ruleset · Event Global · Status Ekonomi
+
+Region State
+
+Infrastruktur, layanan, stabilitas
+
+Population State
+
+Rumah tangga, pekerjaan, kebutuhan
+
+Resource State
+
+Lahan, air, stok bahan baku
+
+Market State
+
+Harga, penawaran, permintaan
+
+Simulation Results & Events
+
+Histori indikator · Perubahan ekonomi · Notifikasi
+
+State dipisahkan menjadi data yang otoritatif dan indikator hasil perhitungan.
+
+Sebagai contoh, jumlah barang di gudang adalah data otoritatif. Persentase kecukupan pangan merupakan hasil perhitungan yang berasal dari kebutuhan dan konsumsi aktual.
+
+Pemisahan ini penting untuk mencegah backend memiliki dua sumber kebenaran yang saling bertentangan.
+
+4. Geography, sumber daya, dan konektivitas
+A. Geography model
+
+Untuk MVP, saya tidak menyarankan peta berbasis tile seperti Minecraft atau OpenStreetMap lengkap.
+
+Lebih efisien menggunakan Region Graph, yaitu setiap desa/kelurahan sebagai node yang terhubung dengan jalur transportasi.
+
+Contoh jaringan ekonomi antardesa
+Skema konseptual jalur perdagangan fiktif, bukan peta geografis atau jarak riil. Angka perjalanan hanya contoh parameter game.
+
+Setiap jalur memiliki atribut:
+
+Field
+
+	
+
+Tipe
+
+	
+
+Keterangan
+
+
+
+
+origin_region_id
+
+	
+
+UUID
+
+	
+
+Wilayah asal
+
+
+
+
+destination_region_id
+
+	
+
+UUID
+
+	
+
+Wilayah tujuan
+
+
+
+
+distance_km
+
+	
+
+NUMERIC
+
+	
+
+Jarak simulasi
+
+
+
+
+base_transport_cost
+
+	
+
+BIGINT
+
+	
+
+Biaya dasar dalam unit terkecil mata uang
+
+
+
+
+travel_seconds
+
+	
+
+INTEGER
+
+	
+
+Durasi pengiriman nyata
+
+
+
+
+capacity_per_tick
+
+	
+
+INTEGER
+
+	
+
+Batas jumlah barang yang dikirim
+
+
+
+
+condition
+
+	
+
+INTEGER 0–100
+
+	
+
+Kualitas jalur
+
+
+
+
+is_active
+
+	
+
+BOOLEAN
+
+	
+
+Apakah jalur dapat dilalui
+
+Pengiriman dapat menggunakan perhitungan jalur termurah dengan Dijkstra pada jaringan kecil. Bobot jalur bisa merupakan kombinasi biaya, waktu, dan risiko.
+
+Barang tidak langsung berpindah antargudang. Stok dikurangi dari asal saat pengiriman dikonfirmasi, masuk status in_transit, kemudian ditambahkan ke tujuan setelah pengiriman berhasil.
+
+B. Resource model
+
+Sumber daya dibagi menjadi tiga jenis.
+
+Renewable resources: air, hasil hutan, dan sumber daya yang bisa pulih mengikuti aturan produksi dan waktu.
+
+Finite resources: deposit mineral atau sumber daya terbatas. Belum wajib dalam MVP.
+
+Capacity resources: lahan, kapasitas jalan, bangunan, dan infrastruktur yang membatasi skala aktivitas tetapi tidak habis hanya karena dipakai.
+
+Contoh keadaan awal:
+
+Sumber daya
+
+	
+
+Sumberjati
+
+	
+
+Tirtaasri
+
+	
+
+Mekarjaya
+
+	
+
+Puspasari
+
+
+
+
+Kualitas tanah (0–100)
+
+	
+
+90
+
+	
+
+75
+
+	
+
+55
+
+	
+
+35
+
+
+
+
+Ketersediaan air (0–100)
+
+	
+
+70
+
+	
+
+95
+
+	
+
+65
+
+	
+
+60
+
+
+
+
+Infrastruktur (0–100)
+
+	
+
+45
+
+	
+
+40
+
+	
+
+70
+
+	
+
+85
+
+
+
+
+Kapasitas lahan pertanian (unit)
+
+	
+
+1.000
+
+	
+
+750
+
+	
+
+250
+
+	
+
+100
+
+
+
+
+Kapasitas industri (unit)
+
+	
+
+100
+
+	
+
+100
+
+	
+
+650
+
+	
+
+250
+
+Nilai tersebut merupakan parameter awal balancing dan harus dapat diubah melalui world seed, bukan di-hardcode di seluruh backend.
+
+C. Regenerasi sumber daya
+
+Untuk sumber daya terbarukan:
+
+R
+t+1
+	​
+
+=min(C,R
+t
+	​
+
++G
+t
+	​
+
+−U
+t
+	​
+
+)
+
+Keterangan:
+
+R
+t
+	​
+
+: stok sumber daya sebelum perubahan.
+
+C: kapasitas maksimum sumber daya.
+
+G
+t
+	​
+
+: regenerasi pada tick tersebut.
+
+U
+t
+	​
+
+: sumber daya yang digunakan.
+
+Sebelum proses produksi, engine harus memastikan konsumsi sumber daya tidak melebihi stok yang tersedia. Rumus di atas hanya diterapkan pada penggunaan yang telah berhasil dialokasikan; tidak boleh dipakai untuk menyembunyikan stok negatif.
+
+5. Population Simulation — masyarakat NPC
+
+Ini salah satu komponen yang akan membuat Project NUSA terasa seperti masyarakat nyata.
+
+Kita menggunakan pendekatan Population Cohort Simulation.
+
+Daripada menyimpan ribuan NPC individual, sistem menyimpan beberapa kelompok populasi pada setiap desa.
+
+Contoh: Populasi Desa Sumberjati
+
+Total 2.500 penduduk NPC. Komposisi awal bersifat ilustratif.
+
+Belum/Tidak Bekerja
+Industri & Pekerja
+Perdagangan & Jasa
+Pertanian
+
+Komposisi berdasarkan kelompok aktivitas utama
+
+Setiap penduduk hanya dihitung dalam satu kelompok aktivitas utama. Model rumah tangga dan angkatan kerja dapat dikembangkan terpisah.
+
+Setiap cohort menyimpan:
+
+population_cohorts
+├── id
+├── region_id
+├── occupation_group
+├── headcount
+├── working_age_count
+├── employed_count
+├── skill_index
+├── income_index
+├── consumption_profile
+└── updated_at
+
+Kelompok ini mempunyai kebutuhan konsumsi, kemampuan bekerja, dan karakteristik ekonomi yang berbeda.
+
+Sebagai contoh, cohort pertanian memasok tenaga kerja pertanian, sedangkan cohort jasa memasok tenaga kerja perdagangan.
+
+Parameter perilaku populasi
+
+Variabel
+
+	
+
+Pengaruh
+
+
+
+
+Employment rate
+
+	
+
+Penghasilan dan produktivitas
+
+
+
+
+Food availability
+
+	
+
+Kesejahteraan masyarakat
+
+
+
+
+Purchasing power
+
+	
+
+Kemampuan konsumsi
+
+
+
+
+Infrastructure
+
+	
+
+Produktivitas dan akses pasar
+
+
+
+
+Public services
+
+	
+
+Kepuasan masyarakat
+
+
+
+
+Government trust
+
+	
+
+Dukungan dan respons terhadap kebijakan
+
+Pada MVP, populasi NPC tidak perlu mengalami kelahiran, kematian, dan migrasi secara detail. Total populasi dapat tetap stabil untuk mempermudah pengujian ekonomi.
+
+Perubahan penduduk dan migrasi dapat diperkenalkan pada versi berikutnya.
+
+Konsumsi penduduk
+
+Kebutuhan barang dihitung berdasarkan populasi dan tingkat kebutuhan per orang.
+
+D
+r,c,t
+	​
+
+=⌈P
+r,t
+	​
+
+×q
+c
+	​
+
+⌉
+
+Di mana:
+
+D: kebutuhan komoditas.
+
+P: jumlah populasi.
+
+q
+c
+	​
+
+: kebutuhan per penduduk per hari simulasi.
+
+Misalnya, kebutuhan pangan ditetapkan sementara sebanyak 1 unit untuk setiap 50 penduduk per hari simulasi.
+
+Desa dengan 2.500 NPC membutuhkan 50 unit pangan per tick ekonomi. Nilai ini adalah skala ekonomi game, bukan konsumsi pangan manusia sebenarnya.
+
+Penting untuk membedakan kebutuhan dengan permintaan yang mampu dibeli. Penduduk yang kekurangan uang tetap membutuhkan pangan, tetapi tidak otomatis memiliki dana untuk membeli seluruhnya.
+
+Kesenjangan tersebut memengaruhi kesejahteraan dan dapat memicu kebutuhan bantuan sosial dalam game.
+
+6. Production & Economy Simulation
+
+Untuk MVP, kita mulai dengan lima komoditas inti.
+
+Kode
+
+	
+
+Komoditas
+
+	
+
+Fungsi
+
+
+
+
+GRAIN
+
+	
+
+Hasil panen
+
+	
+
+Bahan baku makanan
+
+
+
+
+VEGETABLE
+
+	
+
+Sayuran
+
+	
+
+Kebutuhan konsumsi
+
+
+
+
+LUMBER
+
+	
+
+Kayu
+
+	
+
+Produksi dan pembangunan
+
+
+
+
+FOOD
+
+	
+
+Makanan olahan
+
+	
+
+Konsumsi rumah tangga
+
+
+
+
+TOOLS
+
+	
+
+Peralatan
+
+	
+
+Produksi dan infrastruktur
+
+Setiap komoditas memiliki base_price, unit, production_recipe, storage_limit jika relevan, serta aturan konsumsi dan distribusi.
+
+Contoh production recipes
+
+Kegiatan
+
+	
+
+Input
+
+	
+
+Output
+
+
+
+
+Pertanian
+
+	
+
+Lahan, 2 air, 1 unit tenaga kerja
+
+	
+
+5 GRAIN
+
+
+
+
+Perkebunan
+
+	
+
+Lahan, 2 air, 1 unit tenaga kerja
+
+	
+
+4 VEGETABLE
+
+
+
+
+Pengolahan makanan
+
+	
+
+3 GRAIN, 1 unit tenaga kerja
+
+	
+
+2 FOOD
+
+
+
+
+Kerajinan
+
+	
+
+2 LUMBER, 1 unit tenaga kerja
+
+	
+
+1 TOOLS
+
+Seluruh output hanya boleh tercipta melalui proses produksi yang valid.
+
+Tenaga kerja dan kapasitas lahan membatasi jumlah batch yang dapat dijalankan. Barang input harus tersedia, sedangkan biaya tenaga kerja dibayarkan melalui transaksi ekonomi.
+
+Faktor produktivitas
+
+Rumus awal yang dapat digunakan:
+
+Q=⌊Q
+0
+	​
+
+×F
+s
+	​
+
+×F
+w
+	​
+
+×F
+i
+	​
+
+×F
+l
+	​
+
+×F
+e
+	​
+
+⌋
+
+Dengan:
+
+Q
+0
+	​
+
+: hasil produksi dasar.
+
+F
+s
+	​
+
+: faktor kualitas tanah.
+
+F
+w
+	​
+
+: faktor air dan cuaca.
+
+F
+i
+	​
+
+: faktor infrastruktur.
+
+F
+l
+	​
+
+: faktor tenaga kerja.
+
+F
+e
+	​
+
+: faktor event yang sedang aktif.
+
+Faktor dinormalisasi dan dikonfigurasi secara terpisah untuk setiap jenis produksi. Jangan menggunakan satu formula agrikultur untuk semua jenis industri.
+
+Marketplace simulation
+
+Saya menyarankan pasar bekerja melalui dua kelompok aktivitas.
+
+Player market: menggunakan order nyata antarpemain, misalnya jual 10 GRAIN dengan harga 100 koin per unit.
+
+NPC market: menggunakan penawaran dan permintaan agregat yang berasal dari perusahaan, pekerjaan, dan rumah tangga NPC.
+
+NPC tidak memiliki persediaan barang atau uang tanpa batas. Setiap pembelian NPC harus mengurangi saldo sektor pembeli, sementara penjualan mengurangi stok barang yang benar-benar tersedia.
+
+Untuk MVP, proses pencocokan order dilakukan pada harga yang valid, lalu engine menghitung harga referensi untuk periode berikutnya.
+
+P
+t+1
+	​
+
+=clamp(P
+t
+	​
+
+[1+α
+max(D,1)
+D−S
+	​
+
+],0.9P
+t
+	​
+
+,1.1P
+t
+	​
+
+)
+
+Di mana:
+
+P
+t
+	​
+
+: harga referensi sebelumnya.
+
+D: permintaan pembelian yang valid dan didukung dana.
+
+S: penawaran barang yang benar-benar tersedia.
+
+α: sensitivitas harga, misalnya 0,3.
+
+Batas perubahan harga ±10% per tick hanya contoh kebijakan stabilisasi awal, bukan harga akhir yang harus dipakai selamanya. Batas harga global, biaya logistik, dan aturan perdagangan juga perlu diterapkan agar selisih harga antardaerah tidak mudah dieksploitasi.
+
+Contoh perubahan harga
+
+MARKET BALANCING SANDBOX
+
+Penawaran barang
+
+60 unit
+
+Permintaan barang
+
+80 unit
+
+Harga awal
+
+100
+
+Harga referensi berikutnya
+
+108
+
++7.5%
+
+Model demonstrasi satu komoditas. Ini tidak melakukan transaksi atau mengubah state game.
+
+Penting: harga referensi ini merupakan sinyal ekonomi. Transaksi nyata tetap menggunakan harga order yang telah disepakati dan jumlah barang yang tersedia, bukan otomatis menciptakan transaksi sebesar permintaan teoritis.
+
+Perdagangan antardaerah
+
+Jika produksi pangan Sumberjati berlebih dan Puspasari kekurangan, barang dapat dikirim melalui jaringan jalur dagang.
+
+Algoritma tahap awal:
+
+Penuhi transaksi lokal terlebih dahulu.
+
+Identifikasi stok yang dapat ditawarkan dari wilayah lain.
+
+Hitung harga penawaran ditambah transportasi.
+
+Pilih jalur berbiaya terendah yang masih memiliki kapasitas.
+
+Reservasi barang dan dana, lalu buat shipment.
+
+Selesaikan transfer setelah waktu pengiriman tiba.
+
+Barang yang sampai menjadi stok pembeli atau pasar tujuan.
+
+Jika tidak ada pasokan, game tidak otomatis menambah barang. Kekurangan pasokan menjadi konsekuensi nyata yang memengaruhi harga dan kesejahteraan.
+
+7. Region Development & Welfare
+
+Tingkat kemajuan sebuah wilayah tidak boleh dinilai hanya dari banyaknya uang di kas pemerintah.
+
+Saya mengusulkan beberapa indikator yang saling melengkapi.
+
+Indikator
+
+	
+
+Rentang
+
+	
+
+Pengaruh
+
+
+
+
+Food Coverage
+
+	
+
+0–100%
+
+	
+
+Ketersediaan konsumsi dasar
+
+
+
+
+Employment
+
+	
+
+0–100%
+
+	
+
+Kondisi pekerjaan
+
+
+
+
+Infrastructure
+
+	
+
+0–100
+
+	
+
+Produktivitas dan distribusi
+
+
+
+
+Public Services
+
+	
+
+0–100
+
+	
+
+Kesejahteraan dan kebutuhan warga
+
+
+
+
+Trust
+
+	
+
+0–100
+
+	
+
+Persepsi masyarakat terhadap pemerintahan
+
+
+
+
+Welfare
+
+	
+
+0–100
+
+	
+
+Indikator komposit
+
+Welfare index
+
+Untuk MVP, contoh formula:
+
+W=0.35F+0.25E+0.20I+0.20S
+
+Dengan:
+
+F: food coverage.
+
+E: employment rate.
+
+I: infrastructure score.
+
+S: public service score.
+
+Untuk menghindari perubahan ekstrem, skor dapat dihaluskan menggunakan exponential moving average dan dibatasi perubahan maksimumnya dalam satu tick.
+
+Government trust diperlakukan sebagai indikator terpisah, karena kepercayaan pada pemerintah tidak selalu sama dengan kesejahteraan masyarakat.
+
+Dampak proyek pembangunan
+
+Contoh proyek jalan desa:
+
+Project: ROAD_UPGRADE_01
+Target region: SUMBERJATI
+Construction requirement:
+  LUMBER: 40
+  TOOLS: 20
+  LABOR_UNITS: 80
+  Budget: 50000
+Effects after completion:
+  infrastructure: +5
+  connected_route_condition: +10
+  transport_cost: recalculated
+
+Pembangunan baru memberikan efek setelah proyek selesai dan seluruh kebutuhan material serta pendanaan terpenuhi.
+
+Efek tersebut harus tercatat dalam region_modifiers atau histori proyek, bukan sekadar mengganti angka tanpa jejak.
+
+8. Simulation Engine — mekanisme pemrosesan dunia
+
+Ini adalah bagian inti implementasi backend.
+
+Saya akan memisahkan sistem menjadi dua proses.
+
+Action Processor menangani tindakan pemain dan pekerjaan terjadwal, seperti memulai produksi, menyelesaikan pekerjaan, menempatkan order, serta menerima barang.
+
+World Tick Processor menghitung perubahan masyarakat dan ekonomi secara berkala, termasuk produksi NPC, konsumsi, harga referensi, kesejahteraan, dan event dunia.
+
+Keduanya menggunakan PostgreSQL sebagai sumber state otoritatif.
+
+A. World tick pipeline
+Simulation Tick Lifecycle
+
+Acquire tick lock
+
+Pastikan hanya satu worker memproses tick yang sama.
+
+Load consistent world state
+
+Baca wilayah, populasi, stok, pasar, proyek, dan efek event aktif dengan urutan deterministik.
+
+Apply environmental changes
+
+Perbarui cuaca, regenerasi sumber daya, dan pengaruh event yang telah aktif.
+
+Calculate NPC production
+
+Tentukan penggunaan sumber daya, tenaga kerja, biaya, dan barang hasil produksi.
+
+Process economy
+
+Jalankan penawaran dan permintaan NPC, alokasi barang, perdagangan, serta perubahan saldo sesuai transaksi.
+
+Calculate population consumption
+
+Hitung konsumsi aktual dan kebutuhan yang belum terpenuhi.
+
+Recalculate regional metrics
+
+Perbarui indikator ekonomi, pekerjaan, harga referensi, dan kesejahteraan.
+
+Generate next events
+
+Evaluasi kemungkinan event baru berdasarkan keadaan wilayah, kemudian jadwalkan dampaknya.
+
+Persist & publish
+
+Simpan seluruh perubahan, histori indikator, identitas tick, dan pesan outbox secara atomik.
+
+Perhitungan antardaerah harus menggunakan urutan yang tetap. Pengiriman yang belum tiba tidak dapat digunakan untuk memenuhi konsumsi saat ini.
+
+Pada fase pertama, satu worker melakukan simulasi dunia secara sekuensial karena hanya ada empat desa/kelurahan. Paralelisasi per wilayah belum diperlukan dan bisa menimbulkan masalah konsistensi pada perdagangan antardaerah.
+
+B. Aturan deterministik
+
+Setiap tick mempunyai identitas:
+
+world_id
+tick_number
+ruleset_version
+world_seed
+input_state_version
+
+Hasil simulasi harus reproducible selama data masukan, urutan tindakan, versi aturan, dan seed sama.
+
+Randomness untuk event menggunakan pseudo-random generator dengan seed turunan dari world_seed, nomor tick, wilayah, dan jenis event.
+
+Jangan menggunakan hasil time.Now() atau random global yang tidak dikendalikan untuk menentukan outcome ekonomi.
+
+Gunakan bilangan bulat untuk unit mata uang dan barang diskret. Untuk perhitungan ekonomi yang memerlukan pecahan, gunakan fixed-point atau decimal dengan aturan pembulatan yang eksplisit.
+
+C. Contoh pseudocode Go
+Go
+
+func (s *SimulationService) RunTick(
+    ctx context.Context,
+    worldID uuid.UUID,
+) error {
+    return s.db.WithSerializableTx(ctx, func(tx Tx) error {
+        // Lock satu world dan cegah tick bersamaan.
+        locked, err := tx.TryWorldTickLock(ctx, worldID)
+        if err != nil { return err }
+        if !locked { return ErrTickAlreadyRunning }
+
+        world, err := tx.GetWorldForUpdate(ctx, worldID)
+        if err != nil { return err }
+
+        nextTick := world.LastTickNo + 1
+        dueAt := world.EpochAt.Add(
+            time.Duration(nextTick) *
+                time.Duration(world.TickSeconds) *
+                time.Second,
+        )
+
+        if time.Now().UTC().Before(dueAt) {
+            return nil
+        }
+
+        // Query berurutan, state konsisten.
+        state, err := tx.LoadWorldState(ctx, worldID)
+        if err != nil { return err }
+
+        rules, err := s.rules.Get(world.RulesetVersion)
+        if err != nil { return err }
+
+        input := SimulationInput{
+            TickNo: nextTick,
+            State:  state,
+            Rules:  rules,
+            Seed:   world.Seed,
+        }
+
+        // Pure calculation: tanpa HTTP/DB side effect.
+        result, err := s.engine.Calculate(input)
+        if err != nil { return err }
+
+        if err := result.ValidateInvariants(); err != nil {
+            return err
+        }
+
+        // Seluruh perubahan termasuk ledger dan
+        // outbox harus commit dalam transaksi yang sama.
+        if err := tx.ApplyWorldDelta(ctx, result); err != nil {
+            return err
+        }
+        if err := tx.InsertTickRecord(ctx, worldID, nextTick, result.Hash); err != nil {
+            return err
+        }
+        if err := tx.UpdateWorldTick(ctx, worldID, nextTick); err != nil {
+            return err
+        }
+        return tx.InsertOutboxEvents(ctx, result.Events)
+    })
+}
+Ini pseudocode desain yang perlu diimplementasikan bersama interface repository, transaksi pgx, retry untuk serialization failure, dan penanganan error. Bukan file Go yang langsung dapat dikompilasi.
+
+Implementasi harus memperhatikan bahwa Calculate() tidak boleh diam-diam membuat transaksi baru atau memanggil layanan eksternal.
+
+RunTick() juga harus bisa melakukan catch-up apabila server sebelumnya mengalami downtime, dengan batas jumlah tick per proses agar pemulihan tidak memonopoli database.
+
+D. Transaction safety
+
+Untuk MVP, saya merekomendasikan kombinasi:
+
+PostgreSQL row locking untuk saldo, inventory, dan state yang dimodifikasi.
+
+Transaction-scoped advisory lock atau penguncian row world untuk koordinasi tick.
+
+Constraint unik (world_id, tick_number) untuk mencegah commit ganda.
+
+Idempotency key untuk permintaan aksi pemain.
+
+Outbox untuk notifikasi yang dikirim setelah transaksi berhasil.
+
+Retry terkontrol jika transaksi gagal karena konkurensi.
+
+PostgreSQL mendukung FOR UPDATE dan SKIP LOCKED. SKIP LOCKED cocok untuk banyak worker yang mengambil pekerjaan dari antrean, tetapi tidak boleh digunakan untuk diam-diam melewati data ekonomi yang sedang terkunci dalam simulasi dunia. 
+PostgreSQL
+
+Dengan desain ini, tujuan kita adalah exactly-once state effect, walaupun eksekusi worker atau pengiriman notifikasi dapat dicoba ulang.
+
+9. Dynamic Event Engine
+
+Event tidak boleh sekadar pesan acak. Event harus memiliki prasyarat, pengaruh state, masa berlaku, dan proses pemulihan.
+
+Contoh definisi rule:
+
+YAML
+
+id: FLOOD_MINOR
+version: 1
+scope: region
+category: natural_disaster
+
+conditions:
+  allowed_region_types:
+    - village
+    - urban_village
+  min_water_availability: 70
+  required_season: rainy
+
+probability:
+  base_per_tick: 0.015
+
+duration:
+  min_ticks: 2
+  max_ticks: 4
+
+modifiers:
+  agricultural_productivity_multiplier: 0.75
+  route_capacity_multiplier: 0.85
+
+outcomes:
+  event_message_key: event.flood.minor
+  create_recovery_project: true
+
+Probabilitas dihitung deterministik dari seed dunia dan kondisi wilayah yang memenuhi persyaratan.
+
+Sebuah event baru berlaku pada waktu yang ditetapkan. Sistem harus mencatat kapan dampak mulai aktif dan kapan berakhir sehingga efeknya tidak terakumulasi dua kali.
+
+Contoh rangkaian dampak banjir
+
+Scenario S01 — Flood Event
+
+Tick 101	Event banjir mulai berlaku di Sumberjati.
+Tick 102	Produksi pertanian berkurang sesuai faktor event.
+Tick 103	Stok pasar menipis, permintaan tidak sepenuhnya terpenuhi.
+Tick 104	Harga referensi dan indikator kesejahteraan menyesuaikan keadaan aktual.
+Tick 105	Pasokan luar wilayah yang telah dikirim dapat mulai tiba.
+Tick 106	Event berakhir, tetapi kerugian stok dan pembangunan yang belum selesai tetap menjadi bagian dari state dunia.
+Jadwal ini ilustratif. Outcome sebenarnya bergantung pada stok awal, waktu pengiriman, aktivitas pemain, dan aturan yang digunakan.
+
+Kondisi dan kejadian harus muncul dalam World News, dashboard wilayah, dan notifikasi yang relevan.
+
+Yang penting, event dapat memengaruhi kehidupan warga tanpa harus memaksa seluruh pemain melakukan misi tertentu.
+
+10. Database Design — skema PostgreSQL
+
+Saya menyarankan schema database dipisahkan menurut bounded context, misalnya world, economy, governance, dan social. Namun seluruhnya tetap berada dalam satu database untuk memudahkan transaksi lintas modul pada MVP.
+
+Struktur inti:
+
+worlds
+  └── regions
+       ├── region_states
+       ├── population_cohorts
+       ├── region_resources
+       ├── region_stocks
+       ├── region_prices
+       ├── region_routes
+       └── region_metric_history
+
+simulation_ticks
+scheduled_actions
+world_events
+outbox_events
+Contoh DDL fondasi
+SQL
+
+CREATE SCHEMA IF NOT EXISTS world;
+
+CREATE TABLE world.worlds (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    seed BIGINT NOT NULL,
+    ruleset_version TEXT NOT NULL,
+    epoch_at TIMESTAMPTZ NOT NULL,
+    tick_seconds INTEGER NOT NULL DEFAULT 21600
+        CHECK (tick_seconds > 0),
+    last_tick_no BIGINT NOT NULL DEFAULT 0
+        CHECK (last_tick_no >= 0),
+    status TEXT NOT NULL DEFAULT 'active'
+        CHECK (status IN ('active', 'paused'))
+);
+
+CREATE TABLE world.regions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    world_id UUID NOT NULL
+        REFERENCES world.worlds(id),
+    parent_region_id UUID,
+    code TEXT NOT NULL,
+    name TEXT NOT NULL,
+    region_type TEXT NOT NULL
+        CHECK (region_type IN (
+          'country', 'province', 'regency',
+          'city', 'district', 'village',
+          'urban_village'
+        )),
+    UNIQUE (world_id, code),
+    UNIQUE (world_id, id),
+    FOREIGN KEY (world_id, parent_region_id)
+        REFERENCES world.regions(world_id, id)
+);
+
+CREATE INDEX idx_regions_parent
+ON world.regions(parent_region_id);
+
+CREATE TABLE world.region_states (
+    region_id UUID PRIMARY KEY
+        REFERENCES world.regions(id),
+    population INTEGER NOT NULL DEFAULT 0
+        CHECK (population >= 0),
+    infrastructure SMALLINT NOT NULL DEFAULT 50
+        CHECK (infrastructure BETWEEN 0 AND 100),
+    public_services SMALLINT NOT NULL DEFAULT 50
+        CHECK (public_services BETWEEN 0 AND 100),
+    trust SMALLINT NOT NULL DEFAULT 50
+        CHECK (trust BETWEEN 0 AND 100),
+    welfare SMALLINT NOT NULL DEFAULT 50
+        CHECK (welfare BETWEEN 0 AND 100),
+    version BIGINT NOT NULL DEFAULT 0
+);
+
+CREATE TABLE world.population_cohorts (
+    region_id UUID NOT NULL
+        REFERENCES world.regions(id),
+    group_code TEXT NOT NULL,
+    headcount INTEGER NOT NULL
+        CHECK (headcount >= 0),
+    working_age_count INTEGER NOT NULL
+        CHECK (working_age_count >= 0),
+    employed_count INTEGER NOT NULL
+        CHECK (employed_count >= 0),
+    skill_index SMALLINT NOT NULL DEFAULT 50,
+    PRIMARY KEY (region_id, group_code),
+    CHECK (working_age_count <= headcount),
+    CHECK (employed_count <= working_age_count),
+    CHECK (skill_index BETWEEN 0 AND 100)
+);
+
+CREATE TABLE world.region_resources (
+    region_id UUID NOT NULL
+        REFERENCES world.regions(id),
+    resource_code TEXT NOT NULL,
+    quantity BIGINT NOT NULL
+        CHECK (quantity >= 0),
+    max_quantity BIGINT NOT NULL
+        CHECK (max_quantity >= 0),
+    regeneration_per_tick BIGINT NOT NULL DEFAULT 0
+        CHECK (regeneration_per_tick >= 0),
+    PRIMARY KEY (region_id, resource_code),
+    CHECK (quantity <= max_quantity)
+);
+
+CREATE TABLE world.region_stocks (
+    region_id UUID NOT NULL
+        REFERENCES world.regions(id),
+    owner_sector TEXT NOT NULL,
+    commodity_code TEXT NOT NULL,
+    quantity BIGINT NOT NULL DEFAULT 0
+        CHECK (quantity >= 0),
+    PRIMARY KEY (
+        region_id, owner_sector, commodity_code
+    )
+);
+
+CREATE TABLE world.region_prices (
+    region_id UUID NOT NULL
+        REFERENCES world.regions(id),
+    commodity_code TEXT NOT NULL,
+    price_minor BIGINT NOT NULL
+        CHECK (price_minor > 0),
+    PRIMARY KEY (region_id, commodity_code)
+);
+
+CREATE TABLE world.simulation_ticks (
+    world_id UUID NOT NULL
+        REFERENCES world.worlds(id),
+    tick_no BIGINT NOT NULL,
+    ruleset_version TEXT NOT NULL,
+    state_hash TEXT NOT NULL,
+    committed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (world_id, tick_no)
+);
+
+DDL di atas adalah fondasi, bukan keseluruhan migration final. Perlu dilanjutkan dengan tabel jalur transportasi, shipment, event, scheduled actions, histori metrik, dan outbox.
+
+Ada beberapa aturan yang harus dijaga di database atau dalam transaksi terkontrol:
+
+region_type anak harus sesuai dengan jenis parent. Contohnya, sebuah desa tidak boleh langsung menjadi anak provinsi.
+
+Total headcount seluruh cohort harus konsisten dengan region_states.population. Pilih cohort sebagai sumber kebenaran dan jadikan population summary sebagai cache terhitung.
+
+Stok barang serta saldo tidak boleh negatif.
+
+Proyek, shipment, dan aksi terjadwal tidak boleh selesai dua kali.
+
+Semua transfer uang mengikuti ledger ekonomi, tidak melalui update saldo langsung tanpa catatan.
+
+Setiap perubahan produksi, konsumsi, dan pengiriman harus dapat ditelusuri ke sumbernya.
+
+Aturan yang memerlukan pembacaan beberapa baris atau tabel perlu diperiksa melalui transaksi dan mekanisme integritas yang sesuai, bukan hanya mengandalkan CHECK sederhana.
+
+Event, pekerjaan terjadwal, dan histori
+
+Berikut rancangan kontrak data lanjutannya.
+
+Tabel
+
+	
+
+Field penting
+
+	
+
+Constraint
+
+
+
+
+region_routes
+
+	
+
+origin_id, destination_id, cost, capacity, travel_seconds
+
+	
+
+Jalur unik sesuai arah
+
+
+
+
+shipments
+
+	
+
+id, origin_id, destination_id, quantity, status, arrive_at
+
+	
+
+Tidak boleh delivered ganda
+
+
+
+
+scheduled_actions
+
+	
+
+id, actor_id, due_at, status, idempotency_key
+
+	
+
+Key unik per aktor dan cakupan
+
+
+
+
+world_events
+
+	
+
+event_key, region_id, starts_at, ends_at, payload
+
+	
+
+Event key unik
+
+
+
+
+region_metric_history
+
+	
+
+region_id, tick_no, metrics
+
+	
+
+Unik per region dan tick
+
+
+
+
+outbox_events
+
+	
+
+event_id, event_type, payload, published_at
+
+	
+
+Event ID unik
+
+Jangan menaruh semua state dalam satu kolom JSONB. Gunakan kolom dan tabel relasional untuk nilai kritis seperti saldo, stok, status, populasi, serta relasi wilayah. JSONB cocok untuk metadata event dan konfigurasi konten yang struktur atributnya lebih fleksibel.
+
+Struktur modul backend Go
+internal/
+├── world/
+│   ├── domain/
+│   │   ├── world.go
+│   │   ├── region.go
+│   │   ├── population.go
+│   │   └── resource.go
+│   ├── application/
+│   │   ├── world_service.go
+│   │   └── region_service.go
+│   └── repository/
+│       └── postgres/
+├── simulation/
+│   ├── engine/
+│   │   ├── tick.go
+│   │   ├── production.go
+│   │   ├── consumption.go
+│   │   ├── pricing.go
+│   │   └── welfare.go
+│   ├── events/
+│   ├── rules/
+│   └── worker/
+├── economy/
+│   ├── ledger/
+│   ├── market/
+│   └── shipments/
+├── governance/
+├── character/
+├── social/
+└── platform/
+    ├── database/
+    ├── auth/
+    ├── scheduler/
+    └── observability/
+
+World Engine harus dapat diuji tanpa menjalankan HTTP server atau memerlukan koneksi database sungguhan. Karena itu, logika matematika dan rules engine disusun sebagai fungsi yang menerima input state dan menghasilkan output berupa delta.
+
+11. API Contract — komunikasi Next.js dan Go
+
+Frontend tidak melakukan kalkulasi ekonomi. Seluruh hasil aktivitas diperoleh dari backend.
+
+Read API
+
+Endpoint
+
+	
+
+Fungsi
+
+
+
+
+GET /v1/worlds/current
+
+	
+
+Identitas dunia, waktu, dan tick aktif
+
+
+
+
+GET /v1/regions
+
+	
+
+Daftar wilayah berdasarkan parent
+
+
+
+
+GET /v1/regions/{id}
+
+	
+
+Informasi wilayah
+
+
+
+
+GET /v1/regions/{id}/overview
+
+	
+
+Statistik sosial dan ekonomi
+
+
+
+
+GET /v1/regions/{id}/resources
+
+	
+
+Ketersediaan sumber daya yang boleh dilihat pemain
+
+
+
+
+GET /v1/regions/{id}/market
+
+	
+
+Harga dan pasokan pasar
+
+
+
+
+GET /v1/regions/{id}/history
+
+	
+
+Riwayat indikator wilayah
+
+
+
+
+GET /v1/regions/{id}/routes
+
+	
+
+Akses transportasi dan distribusi
+
+
+
+
+GET /v1/world-events
+
+	
+
+Event dunia yang relevan
+
+
+
+
+GET /v1/actions/{id}
+
+	
+
+Status tindakan terjadwal
+
+Command API
+
+Endpoint
+
+	
+
+Fungsi
+
+
+
+
+POST /v1/actions/production
+
+	
+
+Memulai produksi
+
+
+
+
+POST /v1/actions/employment
+
+	
+
+Menjalankan aktivitas pekerjaan
+
+
+
+
+POST /v1/market/orders
+
+	
+
+Menempatkan order pembelian/penjualan
+
+
+
+
+POST /v1/shipments
+
+	
+
+Mengirim barang
+
+
+
+
+POST /v1/actions/{id}/cancel
+
+	
+
+Membatalkan aksi jika diizinkan
+
+Aksi pemerintahan nantinya mempunyai endpoint tersendiri di modul governance.
+
+Contoh Region Overview Response
+JSON
+
+{
+  "region": {
+    "id": "uuid-of-sumberjati",
+    "code": "SUMBERJATI",
+    "name": "Desa Sumberjati",
+    "type": "village",
+    "parent_id": "uuid-of-cendana"
+  },
+  "world": {
+    "tick": 126,
+    "ruleset_version": "0.1.0",
+    "next_tick_at": "2026-11-01T00:00:00Z"
+  },
+  "population": {
+    "npc_total": 2500,
+    "player_residents": 28,
+    "employment_rate": 0.72
+  },
+  "indicators": {
+    "infrastructure": 45,
+    "public_services": 55,
+    "food_coverage": 0.83,
+    "welfare": 67,
+    "trust": 58
+  },
+  "economy": {
+    "production_index": 72,
+    "price_index": 106
+  },
+  "active_events": [
+    {
+      "id": "flood-event-id",
+      "event_key": "FLOOD_MINOR",
+      "severity": 1
+    }
+  ],
+  "state_version": 126
+}
+
+Contoh data di atas bersifat ilustratif. Gunakan ID wilayah sebenarnya saat melakukan seeding. state_version untuk region harus berasal dari versi update state yang benar, bukan selalu diasumsikan sama dengan nomor tick.
+
+Contoh memulai produksi
+http
+POST /v1/actions/production
+Authorization: Bearer <access_token>
+Idempotency-Key: 8c1f...-unique
+Content-Type: application/json
+JSON
+
+{
+  "region_id": "uuid-of-sumberjati",
+  "recipe_code": "FARM_GRAIN",
+  "batch_count": 2
+}
+
+Backend memeriksa lokasi, status karakter, kepemilikan fasilitas, bahan baku, energi, kapasitas produksi, dan aturan cooldown.
+
+Jika valid, backend melakukan reservasi sumber daya secara atomik, membuat scheduled_action, lalu mengembalikan status 202 Accepted.
+
+Ketika pekerjaan selesai, Action Processor mengubah status dan memberikan output sekali saja. Jika permintaan yang sama dikirim ulang menggunakan idempotency key yang sama, API mengembalikan hasil aksi sebelumnya, bukan membuat pekerjaan kedua.
+
+Frontend tidak diperbolehkan menentukan jumlah hasil panen atau reward.
+
+12. Simulation Ruleset & Balancing Configuration
+
+Semua konstanta utama perlu disimpan dalam konfigurasi yang memiliki versi.
+
+Contoh:
+
+YAML
+
+ruleset:
+  version: "0.1.0"
+
+world:
+  tick_seconds: 21600
+  max_catchup_ticks_per_run: 4
+
+economy:
+  price_adjustment_alpha: 0.30
+  max_price_change_per_tick: 0.10
+  min_reference_price_ratio: 0.50
+  max_reference_price_ratio: 3.00
+
+population:
+  food_units_per_50_people_per_tick: 1
+  welfare_smoothing_alpha: 0.20
+  max_welfare_change_per_tick: 5
+
+events:
+  enabled: true
+  max_concurrent_major_events_per_region: 1
+
+simulation:
+  deterministic: true
+  persist_tick_hash: true
+  snapshot_interval_ticks: 20
+
+Angka-angka tersebut adalah baseline untuk diuji, bukan hasil balancing yang telah terbukti.
+
+Aturan penting: versi ruleset yang sudah dipakai untuk tick tertentu tidak boleh diedit secara diam-diam. Jika formula berubah, buat versi baru agar histori simulasi bisa ditelusuri.
+
+Selain itu, perubahan gameplay sebaiknya diuji terlebih dahulu pada dunia staging dengan state dan seed yang dapat diulang.
+
+13. Scheduler, recovery, dan observability
+
+Worker membutuhkan mekanisme yang tetap aman ketika backend mengalami restart atau downtime.
+
+Pilihan awal yang masuk akal:
+
+Go worker melakukan pemeriksaan tick yang sudah jatuh tempo.
+
+PostgreSQL menyimpan last_tick_no dan semua pekerjaan tertunda.
+
+Ketika worker aktif kembali, sistem menghitung tick yang terlewat secara berurutan.
+
+Notifikasi dipublikasikan dari outbox setelah commit.
+
+Kegagalan dipantau melalui log dan metrik.
+
+Supabase Cron tersedia sebagai opsi pemicu terjadwal karena menggunakan pg_cron. Namun dokumentasi resminya menyarankan agar job Cron tidak berjalan terlalu lama dan membatasi jumlah pekerjaan konkuren. Karena itu, saya lebih memilih agar simulasi berat dieksekusi oleh Go worker, bukan seluruhnya ditulis sebagai SQL Cron Job. 
+Supabase Docs
++1
+
+Metrik operasional
+
+Metrik
+
+	
+
+Fungsi
+
+
+
+
+world_tick_duration_ms
+
+	
+
+Mengukur durasi tick
+
+
+
+
+world_tick_lag_seconds
+
+	
+
+Mengukur keterlambatan simulasi
+
+
+
+
+world_tick_failed_total
+
+	
+
+Jumlah tick gagal
+
+
+
+
+pending_actions_total
+
+	
+
+Antrean tindakan pemain
+
+
+
+
+outbox_pending_total
+
+	
+
+Notifikasi belum dipublikasikan
+
+
+
+
+inventory_invariant_failures
+
+	
+
+Deteksi stok tidak valid
+
+
+
+
+ledger_imbalance_total
+
+	
+
+Deteksi transaksi keuangan tidak seimbang
+
+
+
+
+region_food_coverage
+
+	
+
+Kesehatan ekonomi masyarakat
+
+
+
+
+money_supply_total
+
+	
+
+Pemantauan jumlah uang virtual
+
+Snapshot state dan backup database mempunyai fungsi berbeda. Snapshot memudahkan analisis atau replay, sedangkan backup dan point-in-time recovery melindungi data produksi dari kerusakan atau kehilangan.
+
+14. Testing & Acceptance Criteria
+
+Sebelum mengaktifkan sistem politik dan pemerintahan, World Simulation harus lolos serangkaian skenario.
+
+S01 — Idle World Simulation
+
+Jalankan 120 tick tanpa pemain aktif. Semua stok, harga, saldo, dan populasi harus valid. Ekonomi boleh berfluktuasi tetapi tidak boleh rusak karena barang atau uang tercipta tanpa aturan.
+
+S02 — Agricultural Shock
+
+Kurangi hasil panen sebesar 30%. Pastikan stok yang tersedia menurun, harga bereaksi sesuai aturan, kebutuhan konsumsi dihitung benar, dan wilayah lain dapat mengirim pasokan.
+
+S03 — Infrastructure Development
+
+Selesaikan proyek jalan. Biaya logistik pada rute terkait harus berubah berdasarkan formula, tetapi barang yang sedang dikirim tidak boleh memperoleh keuntungan atau penalti retroaktif tanpa aturan eksplisit.
+
+S04 — Concurrent Economy
+
+Jalankan 100 permintaan transaksi simultan pada barang yang jumlahnya terbatas. Tidak boleh terjadi stok negatif, double-spending, atau duplikasi item.
+
+S05 — Worker Crash Recovery
+
+Simulasikan crash sebelum dan sesudah commit. Tick boleh diulang eksekusinya, tetapi perubahan state tidak boleh terapkan dua kali.
+
+S06 — Deterministic Replay
+
+Jalankan dua dunia pengujian dengan seed, ruleset, dan urutan tindakan yang sama. State hash akhir setiap tick harus identik setelah data non-deterministik dikeluarkan dari perhitungan hash.
+
+Invariants yang wajib benar
+
+INVARIANT 001
+Inventory quantity >= 0
+
+INVARIANT 002
+Wallet balance cannot be overdrawn
+
+INVARIANT 003
+Every financial transfer balances in the ledger
+
+INVARIANT 004
+Population cohorts sum to total NPC population
+
+INVARIANT 005
+0 <= employed_population <= working_age_population
+
+INVARIANT 006
+No duplicate committed tick (world_id, tick_no)
+
+INVARIANT 007
+No duplicate reward for the same completed action
+
+INVARIANT 008
+Conserved commodities cannot appear without
+a valid source: production, seed or import rule
+
+INVARIANT 009
+Delivered shipments cannot be delivered twice
+
+INVARIANT 010
+A region always belongs to one valid world hierarchy
+
+Target performa awal yang dapat kita jadikan engineering budget adalah tick empat desa selesai dalam beberapa detik, tanpa mengganggu respons API pemain secara signifikan. Target pasti perlu ditentukan setelah benchmark dengan volume data dan infrastruktur yang sebenarnya.
+
+15. Development Roadmap — World Module
+Implementation Backlog
+Urutan prioritas, bukan estimasi waktu penyelesaian.
+
+Progres checklist perencanaan
+
+0/6
+
+1. World Foundation
+
+Migration, world seed, region hierarchy, resources, dan read-only region API.
+
+2. Simulation Clock & Tick
+
+World clock, scheduler, deterministic execution, tick ledger, retry dan recovery.
+
+3. Population & Production
+
+Cohort NPC, tenaga kerja, kebutuhan, recipe, regenerasi, dan produksi.
+
+4. Markets & Logistics
+
+Harga referensi, inventory, transaksi ekonomi, perdagangan dan pengiriman antardaerah.
+
+5. World Events & Welfare
+
+Event engine, modifier, indikator kesejahteraan, histori, dan World News.
+
+6. Simulation Admin & Tests
+
+World inspector, replay, balancing config, scenario tests, metrics dan audit.
+
+Checklist ini untuk membantu merencanakan pengerjaan, bukan terhubung dengan repository atau status implementasi sebenarnya.
+Deliverable pertama yang harus selesai
+Project NUSA — World Foundation Implementation Brief
+Project NUSA — World Foundation Implementation Brief
+
+Module: World Design & Simulation
+Target: MVP World v0.1
+Stack: Go, PostgreSQL/Supabase, Next.js
+
+Objective
+
+Bangun satu dunia persisten dengan hierarki administratif fiktif, state wilayah terstruktur, populasi NPC agregat, sumber daya dasar, dan simulation clock yang dapat diuji secara deterministik.
+
+Scope P0
+
+Buat migration worlds, regions, region_states, population_cohorts, region_resources, dan simulation_ticks.
+
+Buat seed satu provinsi, satu kabupaten, dua kecamatan, dan empat desa/kelurahan.
+
+Implementasikan validasi hierarki wilayah.
+
+Implementasikan API pembacaan World dan Region.
+
+Implementasikan calculation engine yang tidak memiliki side effect.
+
+Implementasikan world clock dengan 1 tick per 6 jam waktu nyata.
+
+Implementasikan penyimpanan tick secara atomik dan pencegahan commit ganda.
+
+Implementasikan log, metrik dasar, dan unit test.
+
+Siapkan seed dan ruleset yang memiliki versi.
+
+Definition of Done
+
+Next.js dapat menampilkan hierarki wilayah dan status awal setiap desa.
+
+Go berhasil menjalankan tick simulasi terjadwal.
+
+Tick yang sama tidak dapat melakukan perubahan state dua kali.
+
+State dapat diulang dengan seed, ruleset, dan urutan aksi yang identik.
+
+Semua invariant populasi dan stok terpenuhi.
+
+Restart worker tidak merusak world state.
+
+Database siap diperluas untuk modul Economy dan Governance.
+
+Out of Scope
+
+Pemilihan kepala desa dan sistem politik penuh.
+
+Pasar saham dan sistem perbankan.
+
+Ribuan NPC individual.
+
+Peta geospasial detail.
+
+Mobile native.
+
+Integrasi pembayaran nyata.
+
+Implementation principle: Build a consistent living world first; connect player-driven economy and governance afterward.
+
+16. Rekomendasi arsitektur final untuk World v0.2
+Project NUSA — World Module Decision Record
+World structure	Hierarki wilayah + graph logistik
+World persistence	Satu dunia permanen
+Time model	Real-time actions + simulation ticks
+Simulation interval	6 jam nyata / hari simulasi
+NPC model	Aggregated population cohorts
+Economy	Konservasi stok, transaksi nyata, pasar regional
+Event engine	Deterministic, rules-driven
+Game engine	Go, server authoritative
+Database	PostgreSQL
+Scheduler	Go Worker dengan durable state
+Reliability	Transactional ticks, idempotency, outbox
+World scale MVP	4 desa/kelurahan + 10.100 NPC agregat
+Kesimpulan desain
+
+Fondasi Project NUSA seharusnya dibangun dengan prinsip bahwa pemerintahan, bisnis, organisasi, dan pemain tidak menggerakkan dunia secara terpisah; semuanya mengubah satu state dunia bersama.
+
+Contohnya, ketika pemain membangun usaha pengolahan pangan di Mekarjaya, usaha itu membutuhkan bahan baku yang mungkin berasal dari Sumberjati, memberikan pekerjaan bagi penduduk, menghasilkan barang untuk Puspasari, memengaruhi harga, serta secara tidak langsung meningkatkan perekonomian wilayah.
+
+Ketika pemerintah desa membangun jalan, manfaatnya masuk ke sistem logistik yang sama. Ketika terjadi banjir, dunia tidak perlu menjalankan cerita khusus untuk setiap pemain; dampaknya sudah tercermin dalam produksi, distribusi, harga, dan kesejahteraan.
+
+Itulah target utama World Engine Project NUSA: dunia virtual yang dapat menghasilkan perkembangan dan cerita secara organik melalui interaksi antara aturan simulasi dan keputusan para pemain.
+
+Setelah World Foundation stabil, langkah teknis berikutnya yang paling tepat adalah merinci Economic System Design, khususnya ledger keuangan, inventaris, production jobs, perusahaan NPC, dan mekanisme pasar. Modul itulah yang akan mengubah dunia simulasi ini menjadi MMORPG yang benar-benar dapat dimainkan.

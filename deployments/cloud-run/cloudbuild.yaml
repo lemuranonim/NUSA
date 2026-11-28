@@ -1,0 +1,9 @@
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ['build', '-f', 'deployments/docker/Dockerfile.game', '-t', '${_IMAGE}', '.']
+images: ['${_IMAGE}']
+timeout: 600s
+options:
+  logging: CLOUD_LOGGING_ONLY
+# Supply the dedicated nusa-build SA with --service-account. It receives
+# source-bucket read, this image repository write and project log write only.

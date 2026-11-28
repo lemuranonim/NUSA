@@ -1,0 +1,46 @@
+name: nusa-v06-sandbox
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: nusa_local
+      POSTGRES_PASSWORD: ${NUSA_LOCAL_DB_PASSWORD:?Set NUSA_LOCAL_DB_PASSWORD in the shell or ignored .env}
+      POSTGRES_DB: nusa_sandbox
+    ports: ["127.0.0.1:55433:5432"]
+    volumes: ["sandbox-data:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nusa_local -d nusa_sandbox"]
+      interval: 3s
+      retries: 20
+  migrate:
+    build:
+      context: ../..
+      dockerfile: deployments/docker/Dockerfile.game
+    entrypoint: ["/nusa/migrate"]
+    environment: &game-environment
+      NUSA_MODE: development
+      WORLD_DATABASE_URL: postgresql://nusa_local:${NUSA_LOCAL_DB_PASSWORD}@postgres:5432/nusa_sandbox?sslmode=disable
+      WORLD_LISTEN: :8080
+      NUSA_DB_MAX_CONNS: 6
+      ALLOWED_ORIGINS: http://127.0.0.1:3000,http://localhost:3000
+    depends_on:
+      postgres: { condition: service_healthy }
+  api:
+    build:
+      context: ../..
+      dockerfile: deployments/docker/Dockerfile.game
+    environment: *game-environment
+    ports: ["127.0.0.1:8082:8080"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+  worker:
+    build:
+      context: ../..
+      dockerfile: deployments/docker/Dockerfile.game
+    entrypoint: ["/nusa/worker"]
+    command: ["--job=all", "--loop"]
+    environment: *game-environment
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+volumes:
+  sandbox-data:

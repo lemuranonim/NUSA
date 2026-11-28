@@ -1,0 +1,18 @@
+ARG GO_VERSION=1.27.3
+FROM golang:${GO_VERSION}-bookworm AS build
+WORKDIR /src
+COPY apps/api/go.mod apps/api/go.sum ./
+RUN go mod download
+COPY apps/api/ ./
+COPY deployments/certs/supabase-ca.crt /out/supabase-ca.crt
+RUN chmod 0444 /out/supabase-ca.crt && \
+    CGO_ENABLED=0 go build -trimpath -o /out/api ./cmd/api && \
+    CGO_ENABLED=0 go build -trimpath -o /out/worker ./cmd/worker && \
+    CGO_ENABLED=0 go build -trimpath -o /out/migrate ./cmd/migrate
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY --from=build /out/ /nusa/
+# The build stage sets the public CA's read mode before the nonroot runtime copy;
+# this also supports Cloud Build's legacy Docker builder without COPY --chmod.
+USER nonroot:nonroot
+EXPOSE 8080
+ENTRYPOINT ["/nusa/api"]

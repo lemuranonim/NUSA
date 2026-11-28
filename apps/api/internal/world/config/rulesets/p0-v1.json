@@ -1,0 +1,9 @@
+{
+  "version": "0.2.0-p0.1",
+  "tick_seconds": 21600,
+  "max_catchup_ticks_per_run": 4,
+  "weather_min": 50,
+  "weather_max": 100,
+  "resource_regeneration_enabled": true,
+  "simulation_scope": "foundation_environment_only"
+}
